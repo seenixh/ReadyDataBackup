@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Ready Data Backup Companion: a small tray app for the other PCs on the network. It only chooses what to back up;
+    the backup server copies it. Framework-dependent (needs the .NET Desktop Runtime, which its installer adds) so the
+    download stays small. Runs as the signed-in user; sharing a folder asks for administrator approval once (UAC).
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>ReadyDataBackup.Companion</RootNamespace>
+    <AssemblyName>ReadyDataBackupCompanion</AssemblyName>
+    <Product>Ready Data Backup Companion</Product>
+    <ApplicationIcon>..\ReadyDataBackup\Assets\app.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <StartupObject>ReadyDataBackup.Companion.Program</StartupObject>
+    <!-- WPF0001: Fluent ThemeMode is marked experimental. -->
+    <NoWarn>$(NoWarn);WPF0001</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+    <Using Include="System.IO" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The GitHub update check, shared with the app without depending on ReadyDataBackup.Core. -->
+    <Compile Include="..\ReadyDataBackup.Core\Updates\GitHubUpdates.cs" Link="GitHubUpdates.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="..\ReadyDataBackup\Assets\app.ico" Link="Assets\app.ico" />
+    <Resource Include="..\ReadyDataBackup\Assets\logo.png" Link="Assets\logo.png" />
+  </ItemGroup>
+
+</Project>

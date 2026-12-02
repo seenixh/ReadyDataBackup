@@ -1,0 +1,187 @@
+using ReadyDataBackup.Core.Engine;
+using ReadyDataBackup.Core.Health;
+using ReadyDataBackup.Core.Models;
+using ReadyDataBackup.Core.Notify;
+using ReadyDataBackup.Core.Scheduling;
+using ReadyDataBackup.Core.Storage;
+using ReadyDataBackup.Core.Util;
+
+namespace ReadyDataBackup.Core.Monitoring;
+
+public sealed class MonitorFinding
+{
+    public string Key { get; set; } = "";
+    public NotifyLevel Level { get; set; }
+    public string Title { get; set; } = "";
+    public string Message { get; set; } = "";
+    public string? JobId { get; set; }
+}
+
+public sealed class MonitorReport
+{
+    public DateTime CheckedUtc { get; set; } = DateTime.UtcNow;
+    public List<MonitorFinding> Findings { get; set; } = new();
+    public DriveHealthReport? Drives { get; set; }
+}
+
+public sealed class AlertState
+{
+    public Dictionary<string, AlertEntry> Active { get; set; } = new();
+}
+
+public sealed class AlertEntry
+{
+    public NotifyLevel Level { get; set; }
+    public string Title { get; set; } = "";
+    public DateTime FirstSeenUtc { get; set; }
+    public DateTime LastSentUtc { get; set; }
+}
+
+/// <summary>
+/// Periodic watchdog (scheduled hourly). Catches what a backup run can't report on its own:
+/// backups that silently stopped happening, missing drives, failing disks, low space and broken schedules.
+/// </summary>
+public sealed class MonitorService
+{
+    private readonly AppConfig _config;
+    private readonly AppPaths _paths;
+    private readonly HistoryStore _history;
+
+    public MonitorService(AppConfig config, AppPaths paths)
+    {
+        _config = config;
+        _paths = paths;
+        _history = new HistoryStore(paths);
+    }
+
+    public async Task<MonitorReport> EvaluateAsync(bool checkTasks, DriveHealthReport? drives = null, CancellationToken ct = default)
+    {
+        var report = new MonitorReport();
+        var m = _config.Monitor;
+        drives ??= await DriveHealthService.CollectAsync(m, ct);
+        report.Drives = drives;
+        var tasks = checkTasks ? TaskSchedulerService.ListOurTasks() : null;
+        var pause = Engine.JobControl.ReadPause(_paths);
+        if (pause != null)
+            Add("paused", NotifyLevel.Warning, "Scheduled backups are paused",
+                $"Paused {pause.Describe()} by {pause.PausedBy}" + (pause.Reason != null ? $": {pause.Reason}" : "") + ". Nothing is being backed up automatically.");
+
+        foreach (var job in _config.Jobs.Where(j => j.Enabled))
+        {
+            var state = _history.LoadJobState(job.Id);
+            var src = PathUtil.NormalizeDir(job.SourcePath);
+            var dst = PathUtil.NormalizeDir(job.DestinationPath);
+
+            if (state.LastSuccessUtc is { } last)
+            {
+                var age = DateTime.UtcNow - last;
+                if (pause == null && job.Schedule.Enabled && job.Alerts.StaleAfterHours > 0 && age.TotalHours > job.Alerts.StaleAfterHours)
+                    Add($"stale:{job.Id}", age.TotalHours > job.Alerts.StaleAfterHours * 2 ? NotifyLevel.Error : NotifyLevel.Warning,
+                        $"{job.Name}: no successful backup for {Format.Duration(age)}",
+                        $"The last successful run finished {Format.LocalTime(last)}. Last result: {state.LastOutcome} — {state.LastSummary}", job.Id);
+            }
+            else if (state.LastRunUtc != null)
+            {
+                Add($"never:{job.Id}", NotifyLevel.Warning, $"{job.Name}: has never completed successfully",
+                    $"Last result: {state.LastOutcome} — {state.LastSummary}", job.Id);
+            }
+
+            if (state.PendingHold != null)
+                Add($"hold:{job.Id}", NotifyLevel.Error, $"{job.Name}: waiting for your approval",
+                    $"The last run was held for safety: {state.PendingHold.Reason}. Open Ready Data Backup to review.", job.Id);
+
+            if (state.ConsecutiveFailures >= 2)
+                Add($"failing:{job.Id}", NotifyLevel.Error, $"{job.Name}: failed {state.ConsecutiveFailures} times in a row",
+                    state.LastSummary ?? "", job.Id);
+
+            if (job.Alerts.AlertWhenDriveMissing)
+            {
+                // Another PC's share is only connected during a run (and the PC is often off); the stale alert covers it.
+                if (!job.IsNetworkSource) CheckLocation(job, src, "Source", job.SourceMarker);
+                CheckLocation(job, dst, "Destination", job.DestinationMarker);
+            }
+
+            var vol = drives.VolumeFor(dst);
+            if (vol != null && m.FreeSpaceWarnPercent > 0 && vol.FreePercent < m.FreeSpaceWarnPercent)
+                Add($"space:{vol.Letter}", vol.FreePercent < m.FreeSpaceWarnPercent / 2.0 ? NotifyLevel.Error : NotifyLevel.Warning,
+                    $"Backup drive {vol.Letter}: is almost full",
+                    $"{Format.Bytes(vol.Free)} free of {Format.Bytes(vol.Size)} ({vol.FreePercent:0.#}%). Reduce version retention or add capacity.", job.Id);
+
+            if (tasks != null && job.Schedule.Enabled)
+            {
+                var task = tasks.FirstOrDefault(t => t.Name.EndsWith($"[{job.Id}]", StringComparison.OrdinalIgnoreCase));
+                if (task == null)
+                    Add($"task:{job.Id}", NotifyLevel.Warning, $"{job.Name}: schedule is not installed",
+                        "Use 'Repair schedules' (web dashboard › Drives & schedule, or desktop app › Settings › Install / repair scheduled tasks).", job.Id);
+                else if (!task.Enabled)
+                    Add($"task:{job.Id}", NotifyLevel.Warning, $"{job.Name}: scheduled task is disabled",
+                        $"The task '{task.Name}' is disabled in Task Scheduler, so this backup will not run automatically.", job.Id);
+            }
+        }
+
+        foreach (var d in drives.Disks.Where(d => d.Level is HealthLevel.Warning or HealthLevel.Critical))
+            Add($"disk:{d.Serial ?? d.Number.ToString()}", d.Level == HealthLevel.Critical ? NotifyLevel.Error : NotifyLevel.Warning,
+                $"Disk {d.Name} ({string.Join(", ", d.Letters.Select(l => l + ":"))}) needs attention",
+                string.Join(" ", d.Issues));
+
+        return report;
+
+        void Add(string key, NotifyLevel level, string title, string message, string? jobId = null)
+        {
+            if (report.Findings.Any(f => f.Key == key)) return;
+            report.Findings.Add(new MonitorFinding { Key = key, Level = level, Title = title, Message = message, JobId = jobId });
+        }
+
+        void CheckLocation(BackupJob job, string path, string label, string? marker)
+        {
+            var root = Path.GetPathRoot(path) ?? path;
+            if (!Directory.Exists(path))
+                Add($"missing:{job.Id}:{label}", NotifyLevel.Error, $"{job.Name}: {label.ToLowerInvariant()} {(Directory.Exists(root) ? "folder" : "drive")} missing",
+                    $"{path} is not available. Backups for this job cannot run.", job.Id);
+            else if (!string.IsNullOrWhiteSpace(marker) && !File.Exists(Path.Combine(path, marker)))
+                Add($"marker:{job.Id}:{label}", NotifyLevel.Error, $"{job.Name}: {label.ToLowerInvariant()} identity marker missing",
+                    $"{marker} is not on {path}. A different drive may now be using that letter.", job.Id);
+        }
+    }
+
+    /// <summary>Evaluate, persist the report for the dashboard and send alerts for new / escalated / overdue findings.</summary>
+    public async Task<MonitorReport> RunAndAlertAsync(CancellationToken ct = default)
+    {
+        var report = await EvaluateAsync(checkTasks: true, ct: ct);
+        Json.WriteAtomic(_paths.MonitorReportFile, report);
+
+        var state = Json.TryRead<AlertState>(_paths.AlertsFile) ?? new AlertState();
+        var notifier = new Notifier(_config, _history);
+        var now = DateTime.UtcNow;
+        var remind = TimeSpan.FromHours(Math.Max(1, _config.Monitor.RemindAfterHours));
+
+        foreach (var f in report.Findings)
+        {
+            var isNew = !state.Active.TryGetValue(f.Key, out var entry);
+            entry ??= new AlertEntry { FirstSeenUtc = now };
+            var escalated = !isNew && f.Level > entry.Level;
+            var due = now - entry.LastSentUtc > remind;
+            entry.Level = f.Level;
+            entry.Title = f.Title;
+            if (isNew || escalated || due)
+            {
+                await notifier.PublishAsync(new AppEvent { Level = f.Level, Title = f.Title, Message = f.Message, JobId = f.JobId },
+                    isNew ? null : $"(Ongoing since {Format.LocalTime(entry.FirstSeenUtc)}.)");
+                entry.LastSentUtc = now;
+            }
+            state.Active[f.Key] = entry;
+        }
+
+        foreach (var key in state.Active.Keys.Where(k => report.Findings.All(f => f.Key != k)).ToList())
+        {
+            var old = state.Active[key];
+            state.Active.Remove(key);
+            if (old.Level >= NotifyLevel.Warning)
+                await notifier.PublishAsync(new AppEvent { Level = NotifyLevel.Success, Title = "Resolved: " + old.Title, Message = "This issue is no longer detected." });
+        }
+
+        Json.WriteAtomic(_paths.AlertsFile, state);
+        _history.Cleanup(_config.General);
+        return report;
+    }
+}

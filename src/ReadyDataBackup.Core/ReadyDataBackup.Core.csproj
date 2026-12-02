@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>ReadyDataBackup.Core</RootNamespace>
+    <AssemblyName>ReadyDataBackup.Core</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Provides DPAPI (ProtectedData) without any NuGet dependency. -->
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,10 @@
+PLEASE READ: THIS SOFTWARE HAS NOT BEEN THOROUGHLY TESTED
+
+Ready Data Backup and Ready Data Backup Companion have not been thoroughly tested. Use them at your own risk. They are provided as is, without any warranty.
+
+Before you rely on them:
+  - check that your backups contain what you expect, and try restoring a few files;
+  - keep another copy of anything important, made some other way.
+
+Source code, new versions and problem reports:
+https://github.com/seenixh/ReadyDataBackup

@@ -1,0 +1,70 @@
+<Window x:Class="ReadyDataBackup.Views.PreviewWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Preview" Width="700" SizeToContent="Height" MinWidth="560"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="NoResize" Icon="/Assets/app.ico">
+    <StackPanel Margin="28,24,28,22">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition />
+            </Grid.ColumnDefinitions>
+            <Border x:Name="IconCircle" Width="48" Height="48" CornerRadius="24" VerticalAlignment="Top">
+                <TextBlock x:Name="IconGlyph" FontFamily="{StaticResource IconFont}" FontSize="22" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <StackPanel Grid.Column="1" Margin="16,0,0,0">
+                <TextBlock x:Name="HeaderText" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <TextBlock x:Name="SubText" TextWrapping="Wrap" Margin="0,6,0,0" />
+            </StackPanel>
+        </Grid>
+
+        <UniformGrid x:Name="Tiles" Columns="3" Margin="-6,18,-6,0">
+            <Border Style="{StaticResource Card}" Margin="6" Padding="16,12">
+                <StackPanel>
+                    <TextBlock Text="New files" Style="{StaticResource Caption}" />
+                    <TextBlock x:Name="NewText" Style="{StaticResource StatValue}" />
+                    <TextBlock x:Name="NewBytes" Style="{StaticResource Caption}" />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}" Margin="6" Padding="16,12">
+                <StackPanel>
+                    <TextBlock Text="Updated files" Style="{StaticResource Caption}" />
+                    <TextBlock x:Name="ChangedText" Style="{StaticResource StatValue}" />
+                    <TextBlock x:Name="ChangedBytes" Style="{StaticResource Caption}" />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}" Margin="6" Padding="16,12">
+                <StackPanel>
+                    <TextBlock Text="Removed from backup" Style="{StaticResource Caption}" />
+                    <TextBlock x:Name="DeletedText" Style="{StaticResource StatValue}" />
+                    <TextBlock x:Name="DeletedBytes" Style="{StaticResource Caption}" />
+                </StackPanel>
+            </Border>
+        </UniformGrid>
+
+        <Border x:Name="HoldBox" Margin="0,14,0,0" Padding="14,12" CornerRadius="6" Background="{DynamicResource SystemFillColorCriticalBackgroundBrush}">
+            <StackPanel>
+                <TextBlock Text="This run would be paused by the safety guard" FontWeight="SemiBold" />
+                <TextBlock x:Name="HoldText" TextWrapping="Wrap" FontSize="12.5" Margin="0,3,0,0" />
+            </StackPanel>
+        </Border>
+
+        <ItemsControl x:Name="MessageList" Margin="0,12,0,0">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <TextBlock Text="{Binding}" TextWrapping="Wrap" FontSize="12.5" Margin="0,0,0,6" />
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <DockPanel Margin="0,16,0,0">
+            <Button x:Name="OpenListButton" Content="Open list of changes" Click="OnOpenList" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="Close" Click="OnClose" IsCancel="True" Margin="0,0,8,0" />
+                <Button x:Name="RunButton" Style="{DynamicResource AccentButtonStyle}" Click="OnRun">
+                    <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource BtnIcon}" Text="&#xE768;" /><TextBlock Text="Back up now" /></StackPanel>
+                </Button>
+            </StackPanel>
+        </DockPanel>
+    </StackPanel>
+</Window>

@@ -1,0 +1,115 @@
+<UserControl x:Class="ReadyDataBackup.Views.DrivesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer Style="{StaticResource PageScroll}">
+        <StackPanel Margin="36,28,36,36" MaxWidth="1240">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Command="{Binding RefreshCommand}" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource BtnIcon}" Text="&#xE72C;" /><TextBlock Text="Check now" /></StackPanel>
+                </Button>
+                <StackPanel>
+                    <TextBlock Text="Drives" Style="{StaticResource PageTitle}" />
+                    <TextBlock Text="{Binding UpdatedText}" Style="{StaticResource Caption}" FontSize="13" Margin="0,6,0,0" />
+                </StackPanel>
+            </DockPanel>
+
+            <Border Margin="0,18,0,0" Padding="14,10" CornerRadius="6" Background="{DynamicResource SystemFillColorCautionBackgroundBrush}"
+                    Visibility="{Binding ShowElevationNote, Converter={StaticResource BoolVis}}">
+                <TextBlock TextWrapping="Wrap" Text="SMART details (reallocated / pending sectors, temperature) need administrator rights. The scheduled health monitor runs as SYSTEM and always sees them." />
+            </Border>
+
+            <ProgressBar IsIndeterminate="True" Height="3" Margin="0,16,0,0" Visibility="{Binding IsBusy, Converter={StaticResource BoolVis}}" />
+
+            <ItemsControl ItemsSource="{Binding Disks}" Margin="0,18,0,0">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,14" Padding="24,20">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="28" />
+                                    <ColumnDefinition Width="430" />
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel>
+                                    <DockPanel>
+                                        <Border DockPanel.Dock="Right" Style="{StaticResource Pill}" VerticalAlignment="Top"
+                                                Background="{Binding Card.Kind, Converter={StaticResource StatusBg}}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding Card.Kind, Converter={StaticResource StatusGlyph}}" FontFamily="{StaticResource IconFont}" FontSize="12" Margin="0,0,6,0"
+                                                           VerticalAlignment="Center" Foreground="{Binding Card.Kind, Converter={StaticResource StatusFg}}" />
+                                                <TextBlock Text="{Binding Card.StatusText}" FontSize="12" FontWeight="SemiBold" Foreground="{Binding Card.Kind, Converter={StaticResource StatusFg}}" />
+                                            </StackPanel>
+                                        </Border>
+                                        <TextBlock Text="&#xEDA2;" Style="{StaticResource IconText}" FontSize="28" Margin="0,0,16,0" VerticalAlignment="Top" />
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Card.Name}" Style="{StaticResource CardTitle}" FontSize="17" TextWrapping="Wrap" />
+                                            <TextBlock Text="{Binding Card.Detail}" Style="{StaticResource Caption}" Margin="0,2,0,0" />
+                                            <TextBlock Text="{Binding RoleText}" Style="{StaticResource Caption}" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                    </DockPanel>
+
+                                    <ItemsControl ItemsSource="{Binding Issues}" Margin="0,14,0,0">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border CornerRadius="6" Padding="12,8" Margin="0,0,0,6" Background="{DynamicResource SystemFillColorCautionBackgroundBrush}">
+                                                    <TextBlock Text="{Binding}" TextWrapping="Wrap" FontSize="12.5" />
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <ItemsControl ItemsSource="{Binding Card.Volumes}" Margin="0,8,0,0">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid Margin="0,8,0,0">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="160" />
+                                                        <ColumnDefinition />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock VerticalAlignment="Top" TextTrimming="CharacterEllipsis" Margin="0,0,10,0">
+                                                        <Run Text="{Binding Letter, Mode=OneWay}" FontWeight="SemiBold" /> <Run Text="{Binding Label, Mode=OneWay}" />
+                                                    </TextBlock>
+                                                    <StackPanel Grid.Column="1">
+                                                        <ProgressBar Height="8" Maximum="100" Value="{Binding UsedPercent, Mode=OneWay}" x:Name="Bar" Margin="0,5,0,0" />
+                                                        <TextBlock Text="{Binding FreeText}" Style="{StaticResource Caption}" Margin="0,4,0,0" />
+                                                    </StackPanel>
+                                                </Grid>
+                                                <DataTemplate.Triggers>
+                                                    <DataTrigger Binding="{Binding IsLow}" Value="True">
+                                                        <Setter TargetName="Bar" Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                                    </DataTrigger>
+                                                </DataTemplate.Triggers>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+
+                                <!-- SMART attributes -->
+                                <Border Grid.Column="2" CornerRadius="6" Padding="14,10" Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+                                    <ItemsControl ItemsSource="{Binding Attributes}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid Margin="0,3">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="190" />
+                                                        <ColumnDefinition />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="{Binding Key}" Style="{StaticResource Caption}" FontSize="12.5" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding Value}" FontSize="12.5" TextTrimming="CharacterEllipsis" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Border>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <TextBlock Style="{StaticResource Caption}" Margin="0,6,0,0"
+                       Text="Warnings are raised for reallocated, pending or uncorrectable sectors (early signs of a failing hard drive), high temperature, and low free space. A drive can still fail without warning — that's why a second, off-site copy matters." />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

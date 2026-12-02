@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Background Windows service: hosts the web dashboard (Kestrel) so the backups can be checked and managed
+       from any browser on the network. Runs as LocalSystem, like the scheduled backup runs. -->
+  <PropertyGroup>
+    <RootNamespace>ReadyDataBackup.Server</RootNamespace>
+    <AssemblyName>ReadyDataBackup.Server</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The browser app is compiled into the exe; nothing to deploy or tamper with on disk. -->
+    <EmbeddedResource Include="wwwroot\*" LogicalName="wwwroot/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ReadyDataBackup.Core\ReadyDataBackup.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="10.0.15" />
+  </ItemGroup>
+
+</Project>

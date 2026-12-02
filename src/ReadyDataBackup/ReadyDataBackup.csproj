@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>ReadyDataBackup</RootNamespace>
+    <AssemblyName>ReadyDataBackup</AssemblyName>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <StartupObject>ReadyDataBackup.Program</StartupObject>
+    <!-- WPF0001: Fluent ThemeMode is marked experimental. -->
+    <NoWarn>$(NoWarn);WPF0001</NoWarn>
+    <!-- Release builds always run elevated (needed for backup mode, NTFS security and scheduling). -->
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
+    <ApplicationManifest>app.debug.manifest</ApplicationManifest>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+    <Using Include="System.IO" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\logo.png" />
+    <Resource Include="Assets\app.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ReadyDataBackup.Core\ReadyDataBackup.Core.csproj" />
+    <ProjectReference Include="..\ReadyDataBackup.Server\ReadyDataBackup.Server.csproj" />
+  </ItemGroup>
+
+</Project>

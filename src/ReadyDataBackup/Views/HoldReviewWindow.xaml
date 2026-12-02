@@ -1,0 +1,71 @@
+<Window x:Class="ReadyDataBackup.Views.HoldReviewWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Review held backup" Width="860" Height="760" MinWidth="640" MinHeight="520"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Icon="/Assets/app.ico">
+    <Grid Margin="28,24,28,22">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition />
+            </Grid.ColumnDefinitions>
+            <Border Width="48" Height="48" CornerRadius="24" Background="{DynamicResource SystemFillColorCriticalBackgroundBrush}" VerticalAlignment="Top">
+                <TextBlock Text="&#xEA18;" FontFamily="{StaticResource IconFont}" FontSize="22" Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <StackPanel Grid.Column="1" Margin="16,0,0,0">
+                <TextBlock x:Name="HeaderText" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <TextBlock x:Name="ReasonText" TextWrapping="Wrap" Margin="0,6,0,0" />
+                <TextBlock x:Name="WhenText" Style="{StaticResource Caption}" Margin="0,4,0,0" />
+            </StackPanel>
+        </Grid>
+
+        <UniformGrid Grid.Row="1" Columns="2" Margin="-6,18,-6,6">
+            <Border Style="{StaticResource Card}" Margin="6" Padding="18,12">
+                <StackPanel>
+                    <TextBlock Text="Would be deleted from the backup" Style="{StaticResource Caption}" />
+                    <TextBlock x:Name="DeletesText" Style="{StaticResource StatValue}" />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}" Margin="6" Padding="18,12">
+                <StackPanel>
+                    <TextBlock Text="Would be overwritten in the backup" Style="{StaticResource Caption}" />
+                    <TextBlock x:Name="ChangesText" Style="{StaticResource StatValue}" />
+                </StackPanel>
+            </Border>
+        </UniformGrid>
+
+        <TabControl Grid.Row="2" Margin="0,8,0,0">
+            <TabItem x:Name="DeletesTab" Header="Deleted">
+                <ListBox x:Name="DeletesList" FontFamily="{StaticResource MonoFont}" FontSize="12" BorderThickness="0" ItemContainerStyle="{StaticResource CompactListItem}"
+                         VirtualizingPanel.IsVirtualizing="True" />
+            </TabItem>
+            <TabItem x:Name="ChangesTab" Header="Overwritten">
+                <ListBox x:Name="ChangesList" FontFamily="{StaticResource MonoFont}" FontSize="12" BorderThickness="0" ItemContainerStyle="{StaticResource CompactListItem}"
+                         VirtualizingPanel.IsVirtualizing="True" />
+            </TabItem>
+        </TabControl>
+
+        <Border Grid.Row="3" Margin="0,14,0,0" Padding="14,12" CornerRadius="6" Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+            <TextBlock x:Name="AdviceText" TextWrapping="Wrap" FontSize="12.5" />
+        </Border>
+
+        <DockPanel Grid.Row="4" Margin="0,16,0,0">
+            <Button x:Name="OpenListButton" Content="Open full list of changes" Click="OnOpenList" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="Keep paused" Click="OnKeepPaused" Margin="0,0,8,0" IsCancel="True" />
+                <Button x:Name="ApproveButton" Style="{DynamicResource AccentButtonStyle}" Click="OnApprove">
+                    <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource BtnIcon}" Text="&#xE73E;" /><TextBlock Text="These changes are expected — run the backup" /></StackPanel>
+                </Button>
+            </StackPanel>
+        </DockPanel>
+    </Grid>
+</Window>

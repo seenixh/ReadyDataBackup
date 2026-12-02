@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Never built, only restored: brings makeappx.exe (Microsoft's Windows SDK build tools) into the NuGet cache, so
+    ..\build.ps1 can pack the identity package without a full Windows SDK installation.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" ExcludeAssets="all" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>
