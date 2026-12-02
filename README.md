@@ -56,7 +56,7 @@ You need Windows 10 or 11 x64. .NET does not need to be installed: the installer
    powershell -ExecutionPolicy Bypass -File tools\publish.ps1
    ```
 
-   This creates `dist\ReadyDataBackup-Setup-1.0.0.exe` for tserv, and `dist\ReadyDataBackupCompanion-Setup-1.0.0.exe` for the other PCs (see [Backing up other PCs](#backing-up-other-pcs-companion)).
+   This creates `dist\ReadyDataBackup-Setup-1.0.1.exe` for tserv, and `dist\ReadyDataBackupCompanion-Setup-1.0.1.exe` for the other PCs (see [Backing up other PCs](#backing-up-other-pcs-companion)).
 
 2. **Copy it to tserv**, for example through one of the shares, and run it there. It asks for administrator rights, because backups run as SYSTEM and the web dashboard is a Windows service.
 
@@ -116,7 +116,7 @@ Folders on the other PCs in the house can be backed up to tserv too. Each PC get
 - **Daily time for new items**: pick a time the PCs are usually on (12:30 by default). You can change each job's schedule later like any other job.
 - **Web access must be on** (*Settings › Web access*). The companion talks to the *Ready Data Backup* service.
 
-**2. Install the companion** on the other PC: run `ReadyDataBackupCompanion-Setup-1.0.0.exe` there (about 2 MB, needs administrator rights). If the PC doesn't have Microsoft's .NET 10 Desktop Runtime, Setup downloads and installs it (about 60 MB).
+**2. Install the companion** on the other PC: run `ReadyDataBackupCompanion-Setup-1.0.1.exe` there (about 2 MB, needs administrator rights). If the PC doesn't have Microsoft's .NET 10 Desktop Runtime, Setup downloads and installs it (about 60 MB).
 
 **3. Pair it.**
 - On tserv, click **Pair a PC…** in *Settings › Companion PCs*. A code such as `K7QM-2XPA` appears. It works once, for 15 minutes.
@@ -229,6 +229,7 @@ Layout:
 - `src/ReadyDataBackup.ShellMenu` is the companion's Windows 11 menu entry: a small C++ handler (`ReadyDataBackupShell.dll`) and the unsigned identity package that declares it (`Package\AppxManifest.xml`). `build.ps1` builds both; `tools\publish.ps1` runs it.
 - `installer/ReadyDataBackup.iss` and `installer/ReadyDataBackupCompanion.iss` are the Inno Setup scripts; both show `installer/Warning.txt` before installing. `tools\publish.ps1` builds both and writes a `.sha256` file next to each installer for the release.
 - `src/ReadyDataBackup.Core/Updates/GitHubUpdates.cs` is the update check, download and checksum verification. The companion compiles the same file in.
+- `tools/icons` holds the icon drawings (SVG): the app's drive copied onto a backup drive, and the companion's PC copied onto it, each with simpler versions for 20 to 32 px and 16 px. `tools\make-icon.ps1` turns them into every `.ico` and `.png` the apps, installers, web dashboard and menu package use (Microsoft Edge draws them).
 - `tests/` holds the test runner.
 
 Requires the .NET 10 SDK, and Inno Setup 6 to build the installers. The companion's Windows 11 menu handler also needs Visual Studio Build Tools with the C++ workload (`winget install --id Microsoft.VisualStudio.BuildTools --override "--quiet --wait --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"`); without it, `publish.ps1` warns and the companion installer only has the classic menu entry. The packaging tool (`makeappx.exe`) comes from Microsoft's `Microsoft.Windows.SDK.BuildTools` NuGet package automatically.

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Ready Data Backup, 16 px: drawn on the pixel grid (16 units = 1 px). -->
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFEDB0"/><stop offset=".38" stop-color="#EFC35A"/><stop offset=".72" stop-color="#C8952F"/><stop offset="1" stop-color="#94661A"/>
+    </linearGradient>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2C2C2C"/><stop offset="1" stop-color="#060606"/></linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F8D98A"/><stop offset="1" stop-color="#6E4B10"/></linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="48" fill="url(#tile)"/>
+  <rect x="8" y="8" width="240" height="240" rx="40" fill="none" stroke="#D9A940" stroke-width="16"/>
+  <g shape-rendering="crispEdges">
+    <rect x="56" y="40" width="144" height="48" fill="#151515" stroke="#E9BC52" stroke-width="16"/>
+    <g fill="#E9BC52"><rect x="96" y="112" width="64" height="16"/><rect x="112" y="128" width="32" height="16"/></g>
+    <rect x="48" y="160" width="160" height="64" fill="url(#gold)"/>
+    <rect x="160" y="176" width="32" height="32" fill="#141414"/>
+  </g>
+</svg>

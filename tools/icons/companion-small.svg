@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Ready Data Backup Companion, 20 to 32 px: no margin, heavier lines. -->
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFEDB0"/><stop offset=".38" stop-color="#EFC35A"/><stop offset=".72" stop-color="#C8952F"/><stop offset="1" stop-color="#94661A"/>
+    </linearGradient>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2C2C2C"/><stop offset="1" stop-color="#060606"/></linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F8D98A"/><stop offset="1" stop-color="#6E4B10"/></linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="50" fill="url(#tile)"/>
+  <rect x="6" y="6" width="244" height="244" rx="44" fill="none" stroke="#D9A940" stroke-width="12"/>
+  <rect x="62" y="33" width="132" height="66" rx="10" fill="#151515" stroke="#E9BC52" stroke-width="14"/>
+  <path d="M32 110 H224 L210 126 H46 Z" fill="#E9BC52"/>
+  <path d="M100 134 H156 L128 160 Z" fill="#E2B04A"/>
+  <rect x="29" y="168" width="198" height="62" rx="16" fill="url(#gold)"/>
+  <path d="M60 199 H120" stroke="#141414" stroke-width="14" stroke-linecap="round"/>
+  <circle cx="194" cy="199" r="12" fill="#141414"/>
+</svg>

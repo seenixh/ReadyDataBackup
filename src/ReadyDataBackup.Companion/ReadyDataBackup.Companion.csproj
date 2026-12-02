@@ -12,7 +12,7 @@
     <RootNamespace>ReadyDataBackup.Companion</RootNamespace>
     <AssemblyName>ReadyDataBackupCompanion</AssemblyName>
     <Product>Ready Data Backup Companion</Product>
-    <ApplicationIcon>..\ReadyDataBackup\Assets\app.ico</ApplicationIcon>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <StartupObject>ReadyDataBackup.Companion.Program</StartupObject>
     <!-- WPF0001: Fluent ThemeMode is marked experimental. -->
@@ -31,8 +31,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Resource Include="..\ReadyDataBackup\Assets\app.ico" Link="Assets\app.ico" />
-    <Resource Include="..\ReadyDataBackup\Assets\logo.png" Link="Assets\logo.png" />
+    <!-- The companion's own icon (a PC copied onto the backup drive); tools\make-icon.ps1 draws it. -->
+    <Resource Include="Assets\app.ico" />
+    <Resource Include="Assets\logo.png" />
   </ItemGroup>
 
 </Project>

@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using ReadyDataBackup.ViewModels;
@@ -30,6 +31,25 @@ public partial class SettingsView : UserControl
         if (_vm == null) return;
         _vm.PendingWebPassword = WebPassword.Password;
         _vm.PendingWebPassword2 = WebPassword2.Password;
+    }
+
+    // Copies one of the dashboard addresses; the button says "Copied" for a moment.
+    private async void OnCopyUrl(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string url, Content: StackPanel content }) return;
+        try { Clipboard.SetText(url); }
+        catch (ExternalException)
+        {
+            if (_vm != null) _vm.Status = "Couldn't copy the address because another program is using the clipboard. Try again.";
+            return;
+        }
+        var parts = content.Children.OfType<TextBlock>().ToList();
+        if (parts.Count != 2) return;
+        parts[0].Text = ""; // check mark
+        parts[1].Text = "Copied";
+        await Task.Delay(TimeSpan.FromSeconds(2));
+        parts[0].Text = ""; // copy
+        parts[1].Text = "Copy";
     }
 
     private void ClearPasswordBoxes()

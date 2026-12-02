@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Ready Data Backup, 20 to 32 px: no margin, heavier lines. -->
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFEDB0"/><stop offset=".38" stop-color="#EFC35A"/><stop offset=".72" stop-color="#C8952F"/><stop offset="1" stop-color="#94661A"/>
+    </linearGradient>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2C2C2C"/><stop offset="1" stop-color="#060606"/></linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F8D98A"/><stop offset="1" stop-color="#6E4B10"/></linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="50" fill="url(#tile)"/>
+  <rect x="6" y="6" width="244" height="244" rx="44" fill="none" stroke="#D9A940" stroke-width="12"/>
+  <rect x="36" y="44" width="184" height="50" rx="14" fill="#151515" stroke="#E9BC52" stroke-width="14"/>
+  <path d="M64 69 H124" stroke="#E9BC52" stroke-width="14" stroke-linecap="round"/>
+  <circle cx="192" cy="69" r="12" fill="#E9BC52"/>
+  <path d="M96 112 H160 L128 144 Z" fill="#E2B04A"/>
+  <rect x="29" y="155" width="198" height="64" rx="18" fill="url(#gold)"/>
+  <path d="M64 187 H124" stroke="#141414" stroke-width="14" stroke-linecap="round"/>
+  <circle cx="192" cy="187" r="12" fill="#141414"/>
+</svg>
