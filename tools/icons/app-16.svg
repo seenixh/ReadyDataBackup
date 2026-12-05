@@ -1,11 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
-  <!-- Ready Data Backup, 16 px: drawn on the pixel grid (16 units = 1 px). -->
+  <!-- Ready Data Backup, 16 px (16 units = 1 px). The ring is smooth. It ends at 225 degrees, where it runs at 45 degrees,
+       so the arrowhead's two short sides lie on pixel edges and stay sharp. The drive is drawn on the pixel grid. -->
   <defs>
-    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE38F"/><stop offset=".5" stop-color="#EDBE50"/><stop offset="1" stop-color="#C99332"/></linearGradient>
     <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#262626"/><stop offset="1" stop-color="#0A0A0A"/></linearGradient>
   </defs>
   <rect width="256" height="256" rx="36" fill="url(#tile)"/>
-  <g fill="#EDBE50" shape-rendering="crispEdges"><rect x="48" y="0" width="80" height="16"/><rect x="64" y="16" width="64" height="16"/><rect x="48" y="32" width="80" height="16"/><rect x="32" y="48" width="32" height="16"/><rect x="96" y="48" width="32" height="16"/><rect x="208" y="48" width="32" height="16"/><rect x="16" y="64" width="32" height="16"/><rect x="112" y="64" width="16" height="16"/><rect x="208" y="64" width="32" height="16"/><rect x="0" y="80" width="32" height="16"/><rect x="224" y="80" width="32" height="16"/><rect x="0" y="96" width="32" height="16"/><rect x="224" y="96" width="32" height="16"/><rect x="0" y="112" width="32" height="16"/><rect x="224" y="112" width="32" height="16"/><rect x="0" y="128" width="32" height="16"/><rect x="224" y="128" width="32" height="16"/><rect x="0" y="144" width="32" height="16"/><rect x="224" y="144" width="32" height="16"/><rect x="0" y="160" width="32" height="16"/><rect x="224" y="160" width="32" height="16"/><rect x="16" y="176" width="32" height="16"/><rect x="208" y="176" width="32" height="16"/><rect x="16" y="192" width="32" height="16"/><rect x="208" y="192" width="32" height="16"/><rect x="32" y="208" width="48" height="16"/><rect x="176" y="208" width="48" height="16"/><rect x="48" y="224" width="160" height="16"/><rect x="80" y="240" width="96" height="16"/></g>
-  <g fill="#F2C75C" shape-rendering="crispEdges"><rect x="48" y="96" width="160" height="16"/><rect x="48" y="112" width="160" height="16"/><rect x="48" y="128" width="160" height="16"/><rect x="48" y="144" width="160" height="16"/><rect x="48" y="160" width="160" height="16"/></g>
-  <g fill="#121212" shape-rendering="crispEdges"><rect x="64" y="128" width="80" height="16"/><rect x="160" y="128" width="32" height="16"/></g>
+  <path d="M214.64 55.3 A113.1 113.1 0 1 1 48.03 48.03" fill="none" stroke="#EDBE50" stroke-width="32"/>
+  <path d="M80 16 H16 L80 80 Z" fill="#EDBE50"/>
+  <g shape-rendering="crispEdges">
+    <rect x="48" y="96" width="160" height="80" fill="#F2C75C"/>
+    <rect x="64" y="128" width="80" height="16" fill="#121212"/>
+    <rect x="160" y="128" width="32" height="16" fill="#121212"/>
+  </g>
 </svg>

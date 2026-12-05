@@ -3,7 +3,7 @@ Builds every icon file from the drawings in tools\icons (black and gold: a backu
 
   app.svg, companion.svg                 40 px and up
   app-small.svg, companion-small.svg     20 to 32 px (a bigger, heavier ring)
-  app-16.svg, companion-16.svg           16 px (drawn on the pixel grid)
+  app-16.svg, companion-16.svg           16 px (a smooth ring; the drive or PC drawn on the pixel grid)
 
 Writes:
   src\ReadyDataBackup\Assets\app.ico, logo.png              the app, its installer and its tray icon

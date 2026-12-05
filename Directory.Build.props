@@ -4,7 +4,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
-    <Version>1.1.0</Version>
+    <Version>1.1.1</Version>
     <Company>Ready Data Backup</Company>
     <Product>Ready Data Backup</Product>
     <Copyright>Ready Data Backup</Copyright>
