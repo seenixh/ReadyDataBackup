@@ -127,7 +127,8 @@ public sealed class UpdateViewModel : ObservableObject
         }
         if (!Dialogs.Confirm($"Install Ready Data Backup {release.VersionText}?\n\n" +
                              "It is downloaded from GitHub and checked first. Then Setup stops the service, closes this window, " +
-                             "updates the program and opens it again. Your jobs, settings and history are kept.\n\n" +
+                             "updates the program in the background and opens it again (this takes a minute or two). " +
+                             "Your jobs, settings and history are kept.\n\n" +
                              "This software has not been thoroughly tested. Use it at your own risk.",
                 "Install update"))
             return;
@@ -146,7 +147,8 @@ public sealed class UpdateViewModel : ObservableObject
             Progress = null;
             Status = "Starting Setup…";
             EngineLog.Info($"Installing update {release.VersionText} from {path}");
-            using var setup = GitHubUpdates.StartInstaller(path, "/RELAUNCH=1");
+            // The installer for both apps: update this one, and open it again afterwards.
+            using var setup = GitHubUpdates.StartInstaller(path, "/ROLE=server /RELAUNCH=1");
             if (setup == null)
             {
                 Status = "The update wasn't installed: Windows' administrator prompt was declined.";
@@ -155,7 +157,7 @@ public sealed class UpdateViewModel : ObservableObject
             Status = "Setup is installing the update. This window closes and opens again when it's done.";
             // Setup closes this app before it installs. If this app is still here when Setup ends, it stopped early.
             await setup.WaitForExitAsync();
-            var message = GitHubUpdates.DescribeSetupExit(setup.ExitCode);
+            var message = GitHubUpdates.DescribeSetupExit(setup.ExitCode, path);
             Status = setup.ExitCode == 0 ? message : "The update wasn't installed. " + message;
             EngineLog.Warn($"Update setup ended with code {setup.ExitCode} while the app was still open");
         }

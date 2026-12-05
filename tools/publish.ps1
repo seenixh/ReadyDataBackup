@@ -1,6 +1,7 @@
 <#
 .SYNOPSIS
-    Builds the Ready Data Backup installers (the app for the backup server, and the companion for the other PCs).
+    Builds the Ready Data Backup installer (one Setup for the backup server's app and for the companion on the other
+    PCs), plus the companion's own installer.
 
 .DESCRIPTION
     1. Publishes a self-contained Windows x64 build to dist\ReadyDataBackup\ (ReadyDataBackup.exe, which includes
@@ -8,8 +9,12 @@
     2. Publishes the companion to dist\ReadyDataBackupCompanion\ as one small framework-dependent exe (its installer
        adds the .NET 10 Desktop Runtime when a PC doesn't have it), plus its Windows 11 right-click menu handler and
        identity package (src\ReadyDataBackup.ShellMenu\build.ps1; needs Visual Studio Build Tools with C++).
-    3. Compiles installer\ReadyDataBackup.iss and installer\ReadyDataBackupCompanion.iss with Inno Setup 6 into
-       dist\ReadyDataBackup-Setup-<version>.exe and dist\ReadyDataBackupCompanion-Setup-<version>.exe.
+    3. Compiles the apps' installers with Inno Setup 6: installer\ReadyDataBackup.iss into
+       dist\parts\ReadyDataBackupServer-Setup.exe, and installer\ReadyDataBackupCompanion.iss into
+       dist\ReadyDataBackupCompanion-Setup-<version>.exe (released on its own too: companions before 1.1 update
+       with it) and a copy in dist\parts.
+    4. Compiles installer\ReadyDataBackupSetup.iss, the installer for both apps that asks which one a PC gets, into
+       dist\ReadyDataBackup-Setup-<version>.exe, and writes a .sha256 next to both released installers.
     Inno Setup is found on PATH, in %LOCALAPPDATA%\Programs\Inno Setup 6 or in Program Files; or pass -Iscc.
 
 .EXAMPLE
@@ -75,10 +80,18 @@ if (-not $Iscc) {
     exit 1
 }
 
-& $Iscc /Qp "/DAppVersion=$version" "/DSourceDir=$Output" "$root\installer\ReadyDataBackup.iss"
-if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed (exit $LASTEXITCODE)" }
+$parts = Join-Path $root "dist\parts"
+if (Test-Path $parts) { Remove-Item $parts -Recurse -Force }
+New-Item -ItemType Directory $parts | Out-Null
+
+# The app's own installer only goes inside the installer for both apps.
+& $Iscc /Qp "/DAppVersion=$version" "/DSourceDir=$Output" "/O$parts" "/FReadyDataBackupServer-Setup" "$root\installer\ReadyDataBackup.iss"
+if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed for the app (exit $LASTEXITCODE)" }
 & $Iscc /Qp "/DAppVersion=$version" "/DSourceDir=$CompanionOutput" "$root\installer\ReadyDataBackupCompanion.iss"
 if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed for the companion (exit $LASTEXITCODE)" }
+Copy-Item (Join-Path $root "dist\ReadyDataBackupCompanion-Setup-$version.exe") (Join-Path $parts "ReadyDataBackupCompanion-Setup.exe")
+& $Iscc /Qp "/DAppVersion=$version" "/DPartsDir=$parts" "$root\installer\ReadyDataBackupSetup.iss"
+if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed for the installer for both apps (exit $LASTEXITCODE)" }
 
 Write-Host ""
 foreach ($name in "ReadyDataBackup-Setup-$version.exe", "ReadyDataBackupCompanion-Setup-$version.exe") {

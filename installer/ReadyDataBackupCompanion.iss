@@ -1,6 +1,8 @@
 ; Inno Setup script for Ready Data Backup Companion, the small app for the other PCs on the network.
 ; Built by tools\publish.ps1, which passes the version and the published folder:
 ;   ISCC.exe /DAppVersion=1.2.3 /DSourceDir=..\dist\ReadyDataBackupCompanion installer\ReadyDataBackupCompanion.iss
+; Releases ship it inside ReadyDataBackup-Setup-<version>.exe (ReadyDataBackupSetup.iss), the installer for both apps,
+; and on its own as ReadyDataBackupCompanion-Setup-<version>.exe, which companions before 1.1 update themselves with.
 ;
 ; Installs for all users into Program Files and:
 ;   - installs the .NET 10 Desktop Runtime if it is missing (downloaded from Microsoft);
@@ -104,7 +106,9 @@ Root: HKLM; Subkey: "Software\Classes\Drive\shell\{#VerbKey}\command"; ValueType
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "Open {#AppName}"; Flags: nowait postinstall skipifsilent runasoriginaluser
-Filename: "{app}\{#AppExe}"; Parameters: "--tray"; Flags: nowait runasoriginaluser; Check: WizardSilent
+; After a silent update the companion goes back next to the clock. ReadyDataBackup-Setup (the installer for both apps)
+; passes /NOSTART=1 and starts it itself: from there this Setup runs elevated and would start it as administrator.
+Filename: "{app}\{#AppExe}"; Parameters: "--tray"; Flags: nowait runasoriginaluser; Check: StartInTray
 
 [UninstallRun]
 ; Remove the Windows 11 menu entry (the identity package) for every user.
@@ -203,6 +207,11 @@ begin
     RenameFile(OldDll, ExpandConstant('{app}\ReadyDataBackupShell.') + GetDateTimeString('yyyymmddhhnnss', #0, #0) + '.old');
 end;
 
+function StartInTray: Boolean;
+begin
+  Result := WizardSilent and (ExpandConstant('{param:NOSTART|0}') <> '1');
+end;
+
 function IsWindows11: Boolean;
 var
   Version: TWindowsVersion;
@@ -239,11 +248,17 @@ begin
 end;
 
 procedure CurPageChanged(CurPageID: Integer);
+var
+  Delta: Integer;
 begin
   if CurPageID = wpFinished then
+  begin
     WizardForm.FinishedLabel.Caption := WizardForm.FinishedLabel.Caption + #13#10#13#10 +
       'Next: connect this PC to the backup server. On the server, open Ready Data Backup › Settings › Companion PCs › Pair a PC, ' +
       'then enter the server''s name and the code it shows in the companion.' + #13#10#13#10 +
-      'To choose what is backed up, right-click a folder, file or app in File Explorer and choose "{#VerbText}" ' +
-      '(on Windows 11 under "Show more options").';
+      'To choose what is backed up, right-click a folder, file or app in File Explorer and choose "{#VerbText}".';
+    // The page was laid out for the shorter text: make room.
+    Delta := WizardForm.AdjustLabelHeight(WizardForm.FinishedLabel);
+    WizardForm.RunList.Top := WizardForm.RunList.Top + Delta;
+  end;
 end;

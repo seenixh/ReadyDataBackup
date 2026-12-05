@@ -1,8 +1,8 @@
 <#
-Builds every icon file from the drawings in tools\icons (black and gold: a drive copied onto a backup drive).
+Builds every icon file from the drawings in tools\icons (black and gold: a backup ring around a drive, or around a PC for the companion).
 
   app.svg, companion.svg                 40 px and up
-  app-small.svg, companion-small.svg     20 to 32 px (no margin, heavier lines)
+  app-small.svg, companion-small.svg     20 to 32 px (a bigger, heavier ring)
   app-16.svg, companion-16.svg           16 px (drawn on the pixel grid)
 
 Writes:

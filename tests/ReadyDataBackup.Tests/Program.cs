@@ -140,6 +140,38 @@ public static class Program
         Check(companion != null && r.ChecksumFor(companion) == null && companion.Sha256 == null, "a companion installer without checksum is noticed");
         Check(GitHubUpdates.Parse("""{ "tag_name": "nightly" }""") == null, "a tag without a version is ignored");
         Check(GitHubUpdates.DescribeSetupExit(7).Contains("Nothing was changed"), "Setup's exit code 7 is explained");
+
+        // Which installer each app updates with (1.1 and later).
+        var appUpdates = new GitHubUpdates("Test", "1.0.0", ProjectLinks.AppInstallerPrefix);
+        var companionUpdates = new GitHubUpdates("Test", "1.0.0", ProjectLinks.CompanionInstallerPrefix, ProjectLinks.AppInstallerPrefix);
+        Check(appUpdates.InstallerIn(r)?.Name == "ReadyDataBackup-Setup-1.1.0.exe", "the app updates with the installer for both apps");
+        Check(companionUpdates.InstallerIn(r)?.Name == "ReadyDataBackupCompanion-Setup-1.1.0.exe", "the companion prefers its own, smaller installer");
+        var onlyCombined = r with { Assets = r.Assets.Where(a => !a.Name.StartsWith(ProjectLinks.CompanionInstallerPrefix)).ToList() };
+        Check(companionUpdates.InstallerIn(onlyCombined)?.Name == "ReadyDataBackup-Setup-1.1.0.exe", "...and falls back to the installer for both apps");
+
+        // Why Setup stopped, from its log (lines without a time stamp continue the message).
+        string[] setupLog =
+        [
+            "﻿2026-12-05 08:46:36.600   Log opened. (Time zone: UTC-05:00)",
+            "2026-12-05 08:46:36.619   PrepareToInstall failed: Ready Data Backup was not installed or updated.",
+            "                          ",
+            "                          A backup or health check is running right now.",
+            "                          Let it finish, then run Setup again.",
+            "2026-12-05 08:46:36.619   Need to restart Windows? No",
+        ];
+        Check(GitHubUpdates.SetupStopReason(setupLog) ==
+              "Ready Data Backup was not installed or updated. A backup or health check is running right now. Let it finish, then run Setup again.",
+              "Setup's reason for stopping is read from its log");
+        Check(GitHubUpdates.SetupStopReason(["2026-12-05 08:46:36.619   Installation process succeeded."]) == null, "no reason in a log without one");
+        var setupExe = Path.Combine(Path.GetTempPath(), $"rdb-test-{Guid.NewGuid():N}.exe");
+        File.WriteAllLines(GitHubUpdates.SetupLogPath(setupExe), setupLog);
+        try
+        {
+            var described = GitHubUpdates.DescribeSetupExit(7, setupExe);
+            Check(described.Contains("nothing was changed") && described.EndsWith("then run Setup again."), "exit code 7 is explained with Setup's reason");
+            Check(GitHubUpdates.DescribeSetupExit(7, setupExe + ".missing").Contains("Nothing was changed"), "...or without it when there's no log");
+        }
+        finally { File.Delete(GitHubUpdates.SetupLogPath(setupExe)); }
         return Task.CompletedTask;
     }
 

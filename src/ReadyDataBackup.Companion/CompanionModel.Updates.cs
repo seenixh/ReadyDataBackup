@@ -5,12 +5,15 @@ namespace ReadyDataBackup.Companion;
 
 /// <summary>
 /// New companion versions from GitHub Releases: checked a minute after start and once a day (unless turned off),
-/// shown in the window and once as a balloon. Installing downloads and verifies the installer, then runs it after
-/// Windows' administrator prompt; Setup closes the companion, updates it and starts it again.
+/// shown in the window and once as a balloon. Installing downloads and verifies the installer, then runs it silently
+/// after Windows' administrator prompt; Setup closes the companion, updates it and starts it again next to the clock.
+/// The companion's own installer is used when the release has it (it is much smaller); otherwise the installer for
+/// both apps, told to install the companion.
 /// </summary>
 public sealed partial class CompanionModel
 {
-    private readonly GitHubUpdates _updates = new("ReadyDataBackupCompanion", Program.Version, ProjectLinks.CompanionInstallerPrefix);
+    private readonly GitHubUpdates _updates = new("ReadyDataBackupCompanion", Program.Version,
+        ProjectLinks.CompanionInstallerPrefix, ProjectLinks.AppInstallerPrefix);
     private ReleaseInfo? _update;
     private string? _updateStatus;
     private bool _updating;
@@ -95,7 +98,7 @@ public sealed partial class CompanionModel
         if (release == null || _updating) return;
         var text = $"Install Ready Data Backup Companion {release.VersionText}?\n\n" +
                    "It is downloaded from GitHub and checked first. Windows then asks for administrator approval, and Setup " +
-                   "updates the companion and starts it again. What this PC backs up is kept.\n\n" +
+                   "updates the companion in the background and starts it again next to the clock. What this PC backs up is kept.\n\n" +
                    "This software has not been thoroughly tested. Use it at your own risk.";
         var answer = owner is { IsVisible: true }
             ? MessageBox.Show(owner, text, "Install update", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.Yes)
@@ -110,7 +113,8 @@ public sealed partial class CompanionModel
             var path = await _updates.DownloadInstallerAsync(release, progress);
             UpdateStatus = "Starting Setup…";
             Log.Write($"Installing update {release.VersionText} from {path}");
-            using var setup = GitHubUpdates.StartInstaller(path);
+            // /ROLE is for the installer for both apps; the companion's own installer ignores it.
+            using var setup = GitHubUpdates.StartInstaller(path, "/ROLE=companion");
             if (setup == null)
             {
                 UpdateStatus = "The update wasn't installed: the administrator prompt was declined.";
@@ -121,7 +125,7 @@ public sealed partial class CompanionModel
             await setup.WaitForExitAsync();
             var code = 0;
             try { code = setup.ExitCode; } catch { /* not allowed to read it */ }
-            UpdateStatus = code == 0 ? GitHubUpdates.DescribeSetupExit(0) : "The update wasn't installed. " + GitHubUpdates.DescribeSetupExit(code);
+            UpdateStatus = code == 0 ? GitHubUpdates.DescribeSetupExit(0) : "The update wasn't installed. " + GitHubUpdates.DescribeSetupExit(code, path);
         }
         catch (Exception ex)
         {

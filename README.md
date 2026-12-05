@@ -48,7 +48,7 @@ The import fixes these automatically. They're listed here so you know what chang
 
 You need Windows 10 or 11 x64. .NET does not need to be installed: the installer is self-contained.
 
-1. **Download the installer** from the [latest release](https://github.com/seenixh/ReadyDataBackup/releases/latest): `ReadyDataBackup-Setup-<version>.exe` for the server, `ReadyDataBackupCompanion-Setup-<version>.exe` for the other PCs. The installers aren't code-signed, so Windows SmartScreen may say it "protected your PC"; choose **More info › Run anyway**.
+1. **Download the installer** from the [latest release](https://github.com/seenixh/ReadyDataBackup/releases/latest): `ReadyDataBackup-Setup-<version>.exe`. The same installer is used on every PC: it asks whether the PC is the backup server or another PC that the server backs up, and installs the right app. The installer isn't code-signed, so Windows SmartScreen may say it "protected your PC"; choose **More info › Run anyway**.
 
    Or **build the installer** yourself (needs the .NET 10 SDK and [Inno Setup 6](https://jrsoftware.org/isdl.php)):
 
@@ -56,13 +56,26 @@ You need Windows 10 or 11 x64. .NET does not need to be installed: the installer
    powershell -ExecutionPolicy Bypass -File tools\publish.ps1
    ```
 
-   This creates `dist\ReadyDataBackup-Setup-1.0.1.exe` for tserv, and `dist\ReadyDataBackupCompanion-Setup-1.0.1.exe` for the other PCs (see [Backing up other PCs](#backing-up-other-pcs-companion)).
+   This creates `dist\ReadyDataBackup-Setup-1.1.0.exe`, plus `dist\ReadyDataBackupCompanion-Setup-1.1.0.exe`, the companion's own small installer (see [Backing up other PCs](#backing-up-other-pcs-companion)).
 
 2. **Copy it to tserv**, for example through one of the shares, and run it there. It asks for administrator rights, because backups run as SYSTEM and the web dashboard is a Windows service.
 
-3. On the **Web dashboard** page, keep *Turn on the web dashboard* ticked, keep port 8740 unless something else uses it, and choose a password (at least 8 characters).
+3. On **What is this PC?**, choose **The backup server**.
+
+4. On the **Web dashboard** page, keep *Turn on the web dashboard* ticked, keep port 8740 unless something else uses it, and choose a password (at least 8 characters). Then click **Install**.
 
 Setup installs to `C:\Program Files\Ready Data Backup`, adds a Start menu shortcut, installs and starts the **Ready Data Backup** service, opens the firewall port for the local network only, and starts the app. The app always runs elevated, because backup mode, copying permissions, scheduling and SMART data all need admin rights.
+
+**Unattended install.** The installer also runs without any window, for example from a script or a remote session:
+
+```powershell
+ReadyDataBackup-Setup-1.1.0.exe /VERYSILENT /ROLE=server      # the backup server
+ReadyDataBackup-Setup-1.1.0.exe /VERYSILENT /ROLE=companion   # another PC
+```
+
+- For a new server, set the `READYDATABACKUP_WEB_PASSWORD` environment variable to the web dashboard's password (at least 8 characters) first, and add `/WEBPORT=<port>` for a port other than 8740. Without the variable, the web dashboard stays off until you turn it on in the app.
+- Without `/ROLE`, a silent run updates whichever app is already installed.
+- Exit code 0 means it is installed. Exit code 7 means Setup stopped before changing anything, for example because a backup was running; the reason is in Setup's log (`/LOG="<file>"` chooses where it goes).
 
 ## First-time setup
 
@@ -116,7 +129,7 @@ Folders on the other PCs in the house can be backed up to tserv too. Each PC get
 - **Daily time for new items**: pick a time the PCs are usually on (12:30 by default). You can change each job's schedule later like any other job.
 - **Web access must be on** (*Settings › Web access*). The companion talks to the *Ready Data Backup* service.
 
-**2. Install the companion** on the other PC: run `ReadyDataBackupCompanion-Setup-1.0.1.exe` there (about 2 MB, needs administrator rights). If the PC doesn't have Microsoft's .NET 10 Desktop Runtime, Setup downloads and installs it (about 60 MB).
+**2. Install the companion** on the other PC: run `ReadyDataBackup-Setup-1.1.0.exe` there and choose **Another PC that the server backs up** (it needs administrator rights). `ReadyDataBackupCompanion-Setup-1.1.0.exe` from the same release installs just the companion and is a much smaller download (about 2 MB). If the PC doesn't have Microsoft's .NET 10 Desktop Runtime, Setup downloads and installs it (about 60 MB).
 
 **3. Pair it.**
 - On tserv, click **Pair a PC…** in *Settings › Companion PCs*. A code such as `K7QM-2XPA` appears. It works once, for 15 minutes.
@@ -193,17 +206,17 @@ Folders on the other PCs in the house can be backed up to tserv too. Each PC get
 
 ## Updates
 
-New versions are published as [GitHub releases](https://github.com/seenixh/ReadyDataBackup/releases). Each release has both installers and a `.sha256` checksum file for each.
+New versions are published as [GitHub releases](https://github.com/seenixh/ReadyDataBackup/releases). Each release has the installer for both apps (`ReadyDataBackup-Setup-<version>.exe`), the companion's own installer (`ReadyDataBackupCompanion-Setup-<version>.exe`) and a `.sha256` checksum file for each.
 
-- **The app** checks a little after it starts and then once a day. When there is a new version, the navigation pane says so, and **Settings › Updates** offers **Download and install**. It downloads the installer, checks it against the published checksum (and GitHub's own checksum of the file), and runs it after you confirm. Setup refuses while a backup runs. It stops the service, closes the app, updates everything and opens the app again.
+- **The app** checks a little after it starts and then once a day. When there is a new version, the navigation pane says so, and **Settings › Updates** offers **Download and install**. It downloads the installer, checks it against the published checksum (and GitHub's own checksum of the file), and runs it silently after you confirm: no Setup window, only Windows' administrator prompt. Setup refuses while a backup runs (the app then says why). It stops the service, closes the app, updates everything and opens the app again, which takes a minute or two.
 - **The web dashboard** shows an *Update* chip in the top bar when the server has found a new version. Install it from the app on the server.
-- **The companion** checks a minute after it starts and then once a day. It shows a banner and a tray balloon, and **Update** installs it after Windows' administrator prompt.
+- **The companion** checks a minute after it starts and then once a day. It shows a banner and a tray balloon, and **Update** installs it silently after Windows' administrator prompt, with the companion's own installer (the smaller download). The companion disappears from next to the clock for a moment and comes back updated.
 - The check is an anonymous request to `api.github.com`; nothing about your PCs or backups is sent. Turn it off under **Settings › Updates** (app, also *Settings › General* in the web dashboard), or under **About and updates** in the companion.
 - You can always download an installer from the releases page yourself and run it over the installed version.
 
 ## Updating and uninstalling
 
-- **Update**: use the built-in update (see [Updates](#updates)), or run a newer installer on tserv. It refuses to run while a backup or health check is in progress, stops the service and closes the app, then puts everything back. Jobs, history, the web password and the certificate are kept, and the web dashboard page is skipped.
+- **Update**: use the built-in update (see [Updates](#updates)), or run a newer installer on tserv (*The backup server* is already chosen). It refuses to run while a backup or health check is in progress, stops the service and closes the app, then puts everything back. Jobs, history, the web password and the certificate are kept, and the web dashboard page is skipped.
 - **Uninstall**: *Settings › Apps* (or *Programs and Features*) › **Ready Data Backup** › *Uninstall*. This removes the service, the firewall rule and the scheduled tasks. It then asks whether to delete the settings, history and logs in `C:\ProgramData\ReadyDataBackup`; choose **No** to keep them for a later reinstall.
   - Backup drives are never touched. The hidden `.readydatabackup` folders with previous versions stay on the backup drives until you delete them.
   - Re-enable your old tasks if you want to go back to them.
@@ -227,19 +240,19 @@ Layout:
 - `src/ReadyDataBackup` is the WPF app plus the headless modes.
 - `src/ReadyDataBackup.Companion` is the companion for the other PCs: window, tray icon, the File Explorer entry's handling, and the elevated step that creates the account, shares and firewall rule.
 - `src/ReadyDataBackup.ShellMenu` is the companion's Windows 11 menu entry: a small C++ handler (`ReadyDataBackupShell.dll`) and the unsigned identity package that declares it (`Package\AppxManifest.xml`). `build.ps1` builds both; `tools\publish.ps1` runs it.
-- `installer/ReadyDataBackup.iss` and `installer/ReadyDataBackupCompanion.iss` are the Inno Setup scripts; both show `installer/Warning.txt` before installing. `tools\publish.ps1` builds both and writes a `.sha256` file next to each installer for the release.
+- `installer/` holds the Inno Setup scripts. `ReadyDataBackup.iss` and `ReadyDataBackupCompanion.iss` install each app; `ReadyDataBackupSetup.iss` is the installer for both, which asks what the PC is and runs one of the two silently inside it. They show `installer/Warning.txt` before installing. `tools\publish.ps1` builds all three (the two apps' installers into `dist\parts` first) and writes a `.sha256` file next to each released installer.
 - `src/ReadyDataBackup.Core/Updates/GitHubUpdates.cs` is the update check, download and checksum verification. The companion compiles the same file in.
-- `tools/icons` holds the icon drawings (SVG): the app's drive copied onto a backup drive, and the companion's PC copied onto it, each with simpler versions for 20 to 32 px and 16 px. `tools\make-icon.ps1` turns them into every `.ico` and `.png` the apps, installers, web dashboard and menu package use (Microsoft Edge draws them).
+- `tools/icons` holds the icon drawings (SVG): a gold backup ring around a drive for the app, and around a PC for the companion, each with heavier versions for 20 to 32 px and a pixel-grid version for 16 px. `tools\make-icon.ps1` turns them into every `.ico` and `.png` the apps, installers, web dashboard and menu package use (Microsoft Edge draws them).
 - `tests/` holds the test runner.
 
 Requires the .NET 10 SDK, and Inno Setup 6 to build the installers. The companion's Windows 11 menu handler also needs Visual Studio Build Tools with the C++ workload (`winget install --id Microsoft.VisualStudio.BuildTools --override "--quiet --wait --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"`); without it, `publish.ps1` warns and the companion installer only has the classic menu entry. The packaging tool (`makeappx.exe`) comes from Microsoft's `Microsoft.Windows.SDK.BuildTools` NuGet package automatically.
 
-**Publishing a new version:** raise `<Version>` in `Directory.Build.props`, run `tools\publish.ps1`, then create a GitHub release tagged `v<version>` with the two installers and their `.sha256` files from `dist`:
+**Publishing a new version:** raise `<Version>` in `Directory.Build.props`, commit (the build stamps the commit into the version), run `tools\publish.ps1`, then create a GitHub release tagged `v<version>` with the two installers and their `.sha256` files from `dist`:
 
 ```powershell
-gh release create v1.0.1 dist\ReadyDataBackup-Setup-1.0.1.exe dist\ReadyDataBackup-Setup-1.0.1.exe.sha256 dist\ReadyDataBackupCompanion-Setup-1.0.1.exe dist\ReadyDataBackupCompanion-Setup-1.0.1.exe.sha256 --title "Ready Data Backup 1.0.1" --notes-file notes.md
+gh release create v1.1.0 dist\ReadyDataBackup-Setup-1.1.0.exe dist\ReadyDataBackup-Setup-1.1.0.exe.sha256 dist\ReadyDataBackupCompanion-Setup-1.1.0.exe dist\ReadyDataBackupCompanion-Setup-1.1.0.exe.sha256 --title "Ready Data Backup 1.1.0" --notes-file notes.md
 ```
 
-The installed apps find it on their next check.
+The installed apps find it on their next check. Keep publishing both installers under these names: apps before 1.1 look for them (the app for `ReadyDataBackup-Setup-`, which it runs with `/SILENT /RELAUNCH=1`; the companion for `ReadyDataBackupCompanion-Setup-`).
 
 For web dashboard development, set `READYDATABACKUP_WEBROOT` to `src\ReadyDataBackup.Server\wwwroot` and `READYDATABACKUP_DATA` to a scratch folder, then run `ReadyDataBackup.exe --service` from a Debug build: the browser files are then read from disk, so edits show on refresh.

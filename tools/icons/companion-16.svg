@@ -1,18 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
   <!-- Ready Data Backup Companion, 16 px: drawn on the pixel grid (16 units = 1 px). -->
   <defs>
-    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#FFEDB0"/><stop offset=".38" stop-color="#EFC35A"/><stop offset=".72" stop-color="#C8952F"/><stop offset="1" stop-color="#94661A"/>
-    </linearGradient>
-    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2C2C2C"/><stop offset="1" stop-color="#060606"/></linearGradient>
-    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F8D98A"/><stop offset="1" stop-color="#6E4B10"/></linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE38F"/><stop offset=".5" stop-color="#EDBE50"/><stop offset="1" stop-color="#C99332"/></linearGradient>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#262626"/><stop offset="1" stop-color="#0A0A0A"/></linearGradient>
   </defs>
-  <rect width="256" height="256" rx="48" fill="url(#tile)"/>
-  <rect x="8" y="8" width="240" height="240" rx="40" fill="none" stroke="#D9A940" stroke-width="16"/>
-  <g shape-rendering="crispEdges">
-    <rect x="72" y="40" width="112" height="32" fill="#151515" stroke="#E9BC52" stroke-width="16"/>
-    <g fill="#E9BC52"><rect x="32" y="80" width="192" height="16"/><rect x="96" y="112" width="64" height="16"/><rect x="112" y="128" width="32" height="16"/></g>
-    <rect x="48" y="160" width="160" height="64" fill="url(#gold)"/>
-    <rect x="160" y="176" width="32" height="32" fill="#141414"/>
-  </g>
+  <rect width="256" height="256" rx="36" fill="url(#tile)"/>
+  <g fill="#EDBE50" shape-rendering="crispEdges"><rect x="48" y="0" width="80" height="16"/><rect x="64" y="16" width="64" height="16"/><rect x="48" y="32" width="80" height="16"/><rect x="32" y="48" width="32" height="16"/><rect x="96" y="48" width="32" height="16"/><rect x="208" y="48" width="32" height="16"/><rect x="16" y="64" width="32" height="16"/><rect x="112" y="64" width="16" height="16"/><rect x="208" y="64" width="32" height="16"/><rect x="0" y="80" width="32" height="16"/><rect x="224" y="80" width="32" height="16"/><rect x="0" y="96" width="32" height="16"/><rect x="224" y="96" width="32" height="16"/><rect x="0" y="112" width="32" height="16"/><rect x="224" y="112" width="32" height="16"/><rect x="0" y="128" width="32" height="16"/><rect x="224" y="128" width="32" height="16"/><rect x="0" y="144" width="32" height="16"/><rect x="224" y="144" width="32" height="16"/><rect x="0" y="160" width="32" height="16"/><rect x="224" y="160" width="32" height="16"/><rect x="16" y="176" width="32" height="16"/><rect x="208" y="176" width="32" height="16"/><rect x="16" y="192" width="32" height="16"/><rect x="208" y="192" width="32" height="16"/><rect x="32" y="208" width="48" height="16"/><rect x="176" y="208" width="48" height="16"/><rect x="48" y="224" width="160" height="16"/><rect x="80" y="240" width="96" height="16"/></g>
+  <g fill="#F2C75C" shape-rendering="crispEdges"><rect x="48" y="96" width="160" height="16"/><rect x="48" y="112" width="16" height="16"/><rect x="192" y="112" width="16" height="16"/><rect x="48" y="128" width="16" height="16"/><rect x="192" y="128" width="16" height="16"/><rect x="48" y="144" width="160" height="16"/><rect x="112" y="160" width="32" height="16"/><rect x="80" y="176" width="96" height="16"/></g>
+  <g fill="#121212" shape-rendering="crispEdges"><rect x="64" y="112" width="128" height="16"/><rect x="64" y="128" width="128" height="16"/></g>
 </svg>

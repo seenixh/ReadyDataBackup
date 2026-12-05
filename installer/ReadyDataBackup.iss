@@ -2,9 +2,13 @@
 ; Built by tools\publish.ps1, which passes the version and the published folder:
 ;   ISCC.exe /DAppVersion=1.2.3 /DSourceDir=..\dist\ReadyDataBackup installer\ReadyDataBackup.iss
 ;
+; Releases ship it inside ReadyDataBackup-Setup-<version>.exe (ReadyDataBackupSetup.iss), the installer for both apps,
+; which runs it silently.
+;
 ; Installs for all users into Program Files (administrator rights are needed: backups run as SYSTEM from Task
 ; Scheduler, and the web dashboard is a Windows service). Then:
-;   - optionally turns on the web dashboard with the port and password chosen on the "Web dashboard" page
+;   - optionally turns on the web dashboard with the port and password chosen on the "Web dashboard" page; when
+;     silent, with the password in the READYDATABACKUP_WEB_PASSWORD environment variable and /WEBPORT=<port>
 ;     (the password goes to the app through an environment variable, never on a command line);
 ;   - installs and starts the "Ready Data Backup" service and re-points existing scheduled tasks at the new exe.
 ; Settings, history and logs live in C:\ProgramData\ReadyDataBackup. Updating keeps them; uninstalling asks.
@@ -216,7 +220,7 @@ end;
 
 function ShouldSkipPage(PageID: Integer): Boolean;
 begin
-  Result := (WebPage <> nil) and (PageID = WebPage.ID) and WebAlreadySetUp;
+  Result := (WebPage <> nil) and (PageID = WebPage.ID) and (WebAlreadySetUp or WizardSilent);
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
@@ -224,7 +228,8 @@ var
   Port: Integer;
 begin
   Result := True;
-  if (WebPage = nil) or (CurPageID <> WebPage.ID) or not WebEnable.Checked then exit;
+  // Silent Setup goes through the pages too, with nothing typed in: its password comes from the environment.
+  if WizardSilent or (WebPage = nil) or (CurPageID <> WebPage.ID) or not WebEnable.Checked then exit;
   Port := StrToIntDef(Trim(WebPort.Text), 0);
   if (Port < 1) or (Port > 65535) then
   begin
@@ -259,19 +264,33 @@ end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 var
-  Exe: String;
-  Code: Integer;
+  Exe, Password: String;
+  Port, Code: Integer;
 begin
   if CurStep <> ssPostInstall then exit;
   Exe := ExpandConstant('{app}\{#AppExe}');
 
+  // The web dashboard of a new install: from the "Web dashboard" page, or when Setup runs silently (for example from
+  // ReadyDataBackup-Setup, the installer for both apps) from the environment variable and /WEBPORT=.
+  Password := '';
+  Port := 8740;
+  if WizardSilent then
+  begin
+    Password := GetEnv(PasswordEnvVar);
+    Port := StrToIntDef(ExpandConstant('{param:WEBPORT|8740}'), 8740);
+  end
+  else if WebEnable.Checked then
+  begin
+    Password := WebPassword.Text;
+    Port := StrToIntDef(Trim(WebPort.Text), 8740);
+  end;
   WebConfigured := False;
-  if (not WebAlreadySetUp) and WebEnable.Checked and (WebPassword.Text <> '') then
+  if (not WebAlreadySetUp) and (Password <> '') then
   begin
     WizardForm.StatusLabel.Caption := 'Turning on the web dashboard...';
-    SetEnvironmentVariable(PasswordEnvVar, WebPassword.Text);
+    SetEnvironmentVariable(PasswordEnvVar, Password);
     try
-      if Exec(Exe, '--configure-remote --enable --port ' + IntToStr(StrToIntDef(Trim(WebPort.Text), 8740)), '',
+      if Exec(Exe, '--configure-remote --enable --port ' + IntToStr(Port), '',
         SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0) then
         WebConfigured := True
       else
@@ -290,12 +309,19 @@ begin
 end;
 
 procedure CurPageChanged(CurPageID: Integer);
+var
+  Delta: Integer;
 begin
   if (CurPageID = wpFinished) and WebConfigured then
+  begin
     WizardForm.FinishedLabel.Caption := WizardForm.FinishedLabel.Caption + #13#10#13#10 +
       'Web dashboard: https://' + GetComputerNameString + ':' + IntToStr(StrToIntDef(Trim(WebPort.Text), 8740)) + '/' + #13#10 +
       'The browser will warn about the certificate until you install it on that device ' +
       '(the sign-in page explains how).';
+    // The page was laid out for the shorter text: make room.
+    Delta := WizardForm.AdjustLabelHeight(WizardForm.FinishedLabel);
+    WizardForm.RunList.Top := WizardForm.RunList.Top + Delta;
+  end;
 end;
 
 // ---- Uninstall -------------------------------------------------------------------------------------

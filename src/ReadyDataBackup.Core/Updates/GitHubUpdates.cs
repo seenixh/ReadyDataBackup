@@ -18,7 +18,12 @@ public static class ProjectLinks
     public const string IssuesUrl = RepositoryUrl + "/issues";
     public const string LatestReleaseApi = "https://api.github.com/repos/seenixh/ReadyDataBackup/releases/latest";
 
-    /// <summary>Installer file names in a release: ReadyDataBackup-Setup-1.2.3.exe and its .sha256.</summary>
+    /// <summary>
+    /// Installer file names in a release, each with a .sha256 next to it. ReadyDataBackup-Setup-1.2.3.exe installs
+    /// either app (/ROLE=server or /ROLE=companion; before 1.1 it was the server's own installer).
+    /// ReadyDataBackupCompanion-Setup-1.2.3.exe is the companion's own, smaller installer, which companions before 1.1
+    /// look for.
+    /// </summary>
     public const string AppInstallerPrefix = "ReadyDataBackup-Setup-";
     public const string CompanionInstallerPrefix = "ReadyDataBackupCompanion-Setup-";
 }
@@ -50,17 +55,19 @@ public sealed class GitHubUpdates
 {
     private readonly HttpClient _http;
 
-    public GitHubUpdates(string product, string currentVersion, string installerPrefix)
+    /// <param name="installerPrefixes">The installers that can update this product, in order of preference.</param>
+    public GitHubUpdates(string product, string currentVersion, params string[] installerPrefixes)
     {
+        if (installerPrefixes.Length == 0) throw new ArgumentException("Name at least one installer.", nameof(installerPrefixes));
         CurrentVersion = currentVersion;
-        InstallerPrefix = installerPrefix;
+        InstallerPrefixes = installerPrefixes;
         _http = new HttpClient { Timeout = TimeSpan.FromMinutes(15) };
         _http.DefaultRequestHeaders.UserAgent.ParseAdd($"{product}-Updater/{Format(ParseVersion(currentVersion) ?? new Version(0, 0))}");
         _http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
     }
 
     public string CurrentVersion { get; }
-    public string InstallerPrefix { get; }
+    public IReadOnlyList<string> InstallerPrefixes { get; }
 
     public async Task<UpdateCheckResult> CheckAsync(CancellationToken ct = default)
     {
@@ -84,13 +91,17 @@ public sealed class GitHubUpdates
         }
     }
 
+    /// <summary>The first of this product's installers that <paramref name="release"/> has.</summary>
+    public ReleaseAsset? InstallerIn(ReleaseInfo release) =>
+        InstallerPrefixes.Select(release.Installer).FirstOrDefault(a => a != null);
+
     /// <summary>
     /// Downloads this product's installer from <paramref name="release"/> into %TEMP%\ReadyDataBackup-Update and
     /// verifies it. Returns the path of the verified file; throws with a readable message otherwise.
     /// </summary>
     public async Task<string> DownloadInstallerAsync(ReleaseInfo release, IProgress<double>? progress, CancellationToken ct = default)
     {
-        var asset = release.Installer(InstallerPrefix)
+        var asset = InstallerIn(release)
                     ?? throw new InvalidOperationException($"Version {release.VersionText} has no installer to download. Get it from {release.PageUrl}");
         var checksum = release.ChecksumFor(asset);
         if (checksum == null && asset.Sha256 == null)
@@ -143,15 +154,16 @@ public sealed class GitHubUpdates
     }
 
     /// <summary>
-    /// Starts a downloaded installer without its wizard pages (it shows its progress) and writes its log next to it.
-    /// Returns null if Windows' administrator prompt was declined.
+    /// Starts a downloaded installer silently (no wizard and no progress window; only Windows' administrator prompt)
+    /// and writes its log next to it (<see cref="SetupLogPath"/>). Returns null if the administrator prompt was
+    /// declined.
     /// </summary>
     public static Process? StartInstaller(string path, string extraArguments = "")
     {
-        var log = Path.ChangeExtension(path, ".log");
+        var log = SetupLogPath(path);
         try
         {
-            return Process.Start(new ProcessStartInfo(path, $"/SILENT /SP- /SUPPRESSMSGBOXES /NORESTART /LOG=\"{log}\" {extraArguments}".Trim())
+            return Process.Start(new ProcessStartInfo(path, $"/VERYSILENT /SP- /SUPPRESSMSGBOXES /NORESTART /LOG=\"{log}\" {extraArguments}".Trim())
             {
                 UseShellExecute = true,
             });
@@ -162,6 +174,8 @@ public sealed class GitHubUpdates
         }
     }
 
+    public static string SetupLogPath(string installerPath) => Path.ChangeExtension(installerPath, ".log");
+
     /// <summary>What an Inno Setup exit code means, for a message when an update didn't install.</summary>
     public static string DescribeSetupExit(int code) => code switch
     {
@@ -171,7 +185,53 @@ public sealed class GitHubUpdates
         _ => $"Setup stopped with code {code}.",
     };
 
+    /// <summary>
+    /// <see cref="DescribeSetupExit"/>, plus the reason Setup gave when it stopped before installing (code 7), read from
+    /// its log.
+    /// </summary>
+    public static string DescribeSetupExit(int code, string installerPath)
+    {
+        var text = DescribeSetupExit(code);
+        if (code is not (7 or 8)) return text;
+        try
+        {
+            var reason = SetupStopReason(File.ReadAllLines(SetupLogPath(installerPath)));
+            return reason == null ? text : $"Setup stopped before installing, so nothing was changed. {reason}";
+        }
+        catch (IOException) { return text; }
+        catch (UnauthorizedAccessException) { return text; }
+    }
+
+    /// <summary>
+    /// The message after "PrepareToInstall failed:" in an Inno Setup log (it may go on over several lines, which
+    /// have no time stamp), joined into one line; null if there is none.
+    /// </summary>
+    public static string? SetupStopReason(IEnumerable<string> logLines)
+    {
+        const string marker = "PrepareToInstall failed:";
+        List<string>? parts = null;
+        foreach (var line in logLines)
+        {
+            if (LogTimeStamp.IsMatch(line))
+            {
+                if (parts != null) break;
+                var at = line.IndexOf(marker, StringComparison.Ordinal);
+                if (at >= 0) parts = [line[(at + marker.Length)..].Trim()];
+            }
+            else if (parts != null && line.Trim().Length > 0)
+            {
+                parts.Add(line.Trim());
+            }
+        }
+        var text = parts == null ? null : string.Join(" ", parts.Where(p => p.Length > 0));
+        return string.IsNullOrWhiteSpace(text) ? null : text;
+    }
+
     // ---- Parsing (public for tests) --------------------------------------------------------------------
+
+    /// <summary>The start of an Inno Setup log line: "2026-12-05 10:11:12.345".</summary>
+    private static readonly System.Text.RegularExpressions.Regex LogTimeStamp =
+        new(@"^﻿?\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
     public static ReleaseInfo? Parse(string json)
     {

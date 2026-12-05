@@ -1,19 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
-  <!-- Ready Data Backup, 20 to 32 px: no margin, heavier lines. -->
+  <!-- Ready Data Backup, 20 to 32 px: a bigger, heavier ring. -->
   <defs>
-    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#FFEDB0"/><stop offset=".38" stop-color="#EFC35A"/><stop offset=".72" stop-color="#C8952F"/><stop offset="1" stop-color="#94661A"/>
-    </linearGradient>
-    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2C2C2C"/><stop offset="1" stop-color="#060606"/></linearGradient>
-    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F8D98A"/><stop offset="1" stop-color="#6E4B10"/></linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE38F"/><stop offset=".5" stop-color="#EDBE50"/><stop offset="1" stop-color="#C99332"/></linearGradient>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#262626"/><stop offset="1" stop-color="#0A0A0A"/></linearGradient>
   </defs>
-  <rect width="256" height="256" rx="50" fill="url(#tile)"/>
-  <rect x="6" y="6" width="244" height="244" rx="44" fill="none" stroke="#D9A940" stroke-width="12"/>
-  <rect x="36" y="44" width="184" height="50" rx="14" fill="#151515" stroke="#E9BC52" stroke-width="14"/>
-  <path d="M64 69 H124" stroke="#E9BC52" stroke-width="14" stroke-linecap="round"/>
-  <circle cx="192" cy="69" r="12" fill="#E9BC52"/>
-  <path d="M96 112 H160 L128 144 Z" fill="#E2B04A"/>
-  <rect x="29" y="155" width="198" height="64" rx="18" fill="url(#gold)"/>
-  <path d="M64 187 H124" stroke="#141414" stroke-width="14" stroke-linecap="round"/>
-  <circle cx="192" cy="187" r="12" fill="#141414"/>
+  <rect width="256" height="256" rx="36" fill="url(#tile)"/>
+  <path d="M203.1 65 A98 98 0 1 1 79 43.1" fill="none" stroke="url(#gold)" stroke-width="36"/>
+  <path d="M115.4 22.1 L51.1 10.8 L93.1 83.5 Z" fill="#F7D06B"/>
+  <rect x="68" y="98" width="120" height="60" rx="14" fill="url(#gold)"/>
+  <rect x="86" y="121" width="46" height="14" rx="7" fill="#121212"/>
+  <circle cx="162" cy="128" r="10" fill="#121212"/>
 </svg>
