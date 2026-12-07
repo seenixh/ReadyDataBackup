@@ -1,9 +1,10 @@
 <#
-Builds every icon file from the drawings in tools\icons (black and gold: a backup ring around a drive, or around a PC for the companion).
+Builds every icon file from the drawings in tools\icons: a gold backup ring around a drive, on a transparent
+background. The app and the companion use the same icon.
 
-  app.svg, companion.svg                 40 px and up
-  app-small.svg, companion-small.svg     20 to 32 px (a bigger, heavier ring)
-  app-16.svg, companion-16.svg           16 px (a smooth ring; the drive or PC drawn on the pixel grid)
+  app.svg          40 px and up
+  app-small.svg    20 to 32 px (a bigger, heavier ring)
+  app-16.svg       16 px (a smooth ring; the drive drawn on the pixel grid)
 
 Writes:
   src\ReadyDataBackup\Assets\app.ico, logo.png              the app, its installer and its tray icon
@@ -97,19 +98,19 @@ function Save-Ico([hashtable]$renders, [string]$path) {
     Write-Host "  $($path.Substring($root.Length + 1))"
 }
 
+$icon = Get-Renders "app" ($icoSizes + 44, 50, 150)
+
 Write-Host "Ready Data Backup:"
-$app = Get-Renders "app" $icoSizes
-Save-Ico $app (Join-Path $root "src\ReadyDataBackup\Assets\app.ico")
-Save-Png $app[128] (Join-Path $root "src\ReadyDataBackup\Assets\logo.png")
-Save-Png $app[256] (Join-Path $root "src\ReadyDataBackup.Server\wwwroot\icon.png")
+Save-Ico $icon (Join-Path $root "src\ReadyDataBackup\Assets\app.ico")
+Save-Png $icon[128] (Join-Path $root "src\ReadyDataBackup\Assets\logo.png")
+Save-Png $icon[256] (Join-Path $root "src\ReadyDataBackup.Server\wwwroot\icon.png")
 
 Write-Host "Companion:"
-$companion = Get-Renders "companion" ($icoSizes + 44, 50, 150)
-Save-Ico $companion (Join-Path $root "src\ReadyDataBackup.Companion\Assets\app.ico")
-Save-Png $companion[128] (Join-Path $root "src\ReadyDataBackup.Companion\Assets\logo.png")
+Save-Ico $icon (Join-Path $root "src\ReadyDataBackup.Companion\Assets\app.ico")
+Save-Png $icon[128] (Join-Path $root "src\ReadyDataBackup.Companion\Assets\logo.png")
 $package = Join-Path $root "src\ReadyDataBackup.ShellMenu\Package\Assets"
-Save-Png $companion[44] (Join-Path $package "Square44x44Logo.png")
-Save-Png $companion[50] (Join-Path $package "StoreLogo.png")
-Save-Png $companion[150] (Join-Path $package "Square150x150Logo.png")
+Save-Png $icon[44] (Join-Path $package "Square44x44Logo.png")
+Save-Png $icon[50] (Join-Path $package "StoreLogo.png")
+Save-Png $icon[150] (Join-Path $package "Square150x150Logo.png")
 
-foreach ($set in $app, $companion) { foreach ($b in $set.Values) { $b.Dispose() } }
+foreach ($b in $icon.Values) { $b.Dispose() }

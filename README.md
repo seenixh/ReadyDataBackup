@@ -56,7 +56,7 @@ You need Windows 10 or 11 x64. .NET does not need to be installed: the installer
    powershell -ExecutionPolicy Bypass -File tools\publish.ps1
    ```
 
-   This creates `dist\ReadyDataBackup-Setup-1.1.1.exe`, plus `dist\ReadyDataBackupCompanion-Setup-1.1.1.exe`, the companion's own small installer (see [Backing up other PCs](#backing-up-other-pcs-companion)).
+   This creates `dist\ReadyDataBackup-Setup-1.1.2.exe`, plus `dist\ReadyDataBackupCompanion-Setup-1.1.2.exe`, the companion's own small installer (see [Backing up other PCs](#backing-up-other-pcs-companion)).
 
 2. **Copy it to tserv**, for example through one of the shares, and run it there. It asks for administrator rights, because backups run as SYSTEM and the web dashboard is a Windows service.
 
@@ -69,8 +69,8 @@ Setup installs to `C:\Program Files\Ready Data Backup`, adds a Start menu shortc
 **Unattended install.** The installer also runs without any window, for example from a script or a remote session:
 
 ```powershell
-ReadyDataBackup-Setup-1.1.1.exe /VERYSILENT /ROLE=server      # the backup server
-ReadyDataBackup-Setup-1.1.1.exe /VERYSILENT /ROLE=companion   # another PC
+ReadyDataBackup-Setup-1.1.2.exe /VERYSILENT /ROLE=server      # the backup server
+ReadyDataBackup-Setup-1.1.2.exe /VERYSILENT /ROLE=companion   # another PC
 ```
 
 - For a new server, set the `READYDATABACKUP_WEB_PASSWORD` environment variable to the web dashboard's password (at least 8 characters) first, and add `/WEBPORT=<port>` for a port other than 8740. Without the variable, the web dashboard stays off until you turn it on in the app.
@@ -129,7 +129,7 @@ Folders on the other PCs in the house can be backed up to tserv too. Each PC get
 - **Daily time for new items**: pick a time the PCs are usually on (12:30 by default). You can change each job's schedule later like any other job.
 - **Web access must be on** (*Settings › Web access*). The companion talks to the *Ready Data Backup* service.
 
-**2. Install the companion** on the other PC: run `ReadyDataBackup-Setup-1.1.1.exe` there and choose **Another PC that the server backs up** (it needs administrator rights). `ReadyDataBackupCompanion-Setup-1.1.1.exe` from the same release installs just the companion and is a much smaller download (about 2 MB). If the PC doesn't have Microsoft's .NET 10 Desktop Runtime, Setup downloads and installs it (about 60 MB).
+**2. Install the companion** on the other PC: run `ReadyDataBackup-Setup-1.1.2.exe` there and choose **Another PC that the server backs up** (it needs administrator rights). `ReadyDataBackupCompanion-Setup-1.1.2.exe` from the same release installs just the companion and is a much smaller download (about 2 MB). If the PC doesn't have Microsoft's .NET 10 Desktop Runtime, Setup downloads and installs it (about 60 MB).
 
 **3. Pair it.**
 - On tserv, click **Pair a PC…** in *Settings › Companion PCs*. A code such as `K7QM-2XPA` appears. It works once, for 15 minutes.
@@ -242,7 +242,7 @@ Layout:
 - `src/ReadyDataBackup.ShellMenu` is the companion's Windows 11 menu entry: a small C++ handler (`ReadyDataBackupShell.dll`) and the unsigned identity package that declares it (`Package\AppxManifest.xml`). `build.ps1` builds both; `tools\publish.ps1` runs it.
 - `installer/` holds the Inno Setup scripts. `ReadyDataBackup.iss` and `ReadyDataBackupCompanion.iss` install each app; `ReadyDataBackupSetup.iss` is the installer for both, which asks what the PC is and runs one of the two silently inside it. They show `installer/Warning.txt` before installing. `tools\publish.ps1` builds all three (the two apps' installers into `dist\parts` first) and writes a `.sha256` file next to each released installer.
 - `src/ReadyDataBackup.Core/Updates/GitHubUpdates.cs` is the update check, download and checksum verification. The companion compiles the same file in.
-- `tools/icons` holds the icon drawings (SVG): a gold backup ring around a drive for the app, and around a PC for the companion, each with heavier versions for 20 to 32 px and a pixel-grid version for 16 px. `tools\make-icon.ps1` turns them into every `.ico` and `.png` the apps, installers, web dashboard and menu package use (Microsoft Edge draws them).
+- `tools/icons` holds the icon drawings (SVG): a gold backup ring around a drive on a transparent background, used by both the app and the companion, with a heavier version for 20 to 32 px and a 16 px version whose drive sits on the pixel grid. `tools\make-icon.ps1` turns them into every `.ico` and `.png` the apps, installers, web dashboard and menu package use (Microsoft Edge draws them).
 - `tests/` holds the test runner.
 
 Requires the .NET 10 SDK, and Inno Setup 6 to build the installers. The companion's Windows 11 menu handler also needs Visual Studio Build Tools with the C++ workload (`winget install --id Microsoft.VisualStudio.BuildTools --override "--quiet --wait --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"`); without it, `publish.ps1` warns and the companion installer only has the classic menu entry. The packaging tool (`makeappx.exe`) comes from Microsoft's `Microsoft.Windows.SDK.BuildTools` NuGet package automatically.
@@ -250,7 +250,7 @@ Requires the .NET 10 SDK, and Inno Setup 6 to build the installers. The companio
 **Publishing a new version:** raise `<Version>` in `Directory.Build.props`, commit (the build stamps the commit into the version), run `tools\publish.ps1`, then create a GitHub release tagged `v<version>` with the two installers and their `.sha256` files from `dist`:
 
 ```powershell
-gh release create v1.1.1 dist\ReadyDataBackup-Setup-1.1.1.exe dist\ReadyDataBackup-Setup-1.1.1.exe.sha256 dist\ReadyDataBackupCompanion-Setup-1.1.1.exe dist\ReadyDataBackupCompanion-Setup-1.1.1.exe.sha256 --title "Ready Data Backup 1.1.1" --notes-file notes.md
+gh release create v1.1.2 dist\ReadyDataBackup-Setup-1.1.2.exe dist\ReadyDataBackup-Setup-1.1.2.exe.sha256 dist\ReadyDataBackupCompanion-Setup-1.1.2.exe dist\ReadyDataBackupCompanion-Setup-1.1.2.exe.sha256 --title "Ready Data Backup 1.1.2" --notes-file notes.md
 ```
 
 The installed apps find it on their next check. Keep publishing both installers under these names: apps before 1.1 look for them (the app for `ReadyDataBackup-Setup-`, which it runs with `/SILENT /RELAUNCH=1`; the companion for `ReadyDataBackupCompanion-Setup-`).
