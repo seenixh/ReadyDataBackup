@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
-  <!-- Ready Data Backup, 20 to 32 px: a bigger, heavier ring. -->
+  <!-- Ready Data Backup, 20 to 32 px: a heavier ring and a bigger arrowhead, with a smaller drive to make room. -->
   <defs>
     <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE38F"/><stop offset=".5" stop-color="#EDBE50"/><stop offset="1" stop-color="#C99332"/></linearGradient>
   </defs>
-  <path d="M203.1 65 A98 98 0 1 1 79 43.1" fill="none" stroke="url(#gold)" stroke-width="36"/>
-  <path d="M115.4 22.1 L51.1 10.8 L93.1 83.5 Z" fill="#F7D06B"/>
-  <rect x="68" y="98" width="120" height="60" rx="14" fill="url(#gold)"/>
-  <rect x="86" y="121" width="46" height="14" rx="7" fill="#121212"/>
-  <circle cx="162" cy="128" r="10" fill="#121212"/>
+  <path d="M198.48 68.86 A92 92 0 1 1 75.23 52.64" fill="none" stroke="url(#gold)" stroke-width="32"/>
+  <path d="M119.47 21.66 L38.85 14.63 L98.5 99.82 Z" fill="#F7D06B"/>
+  <rect x="80" y="104" width="96" height="48" rx="12" fill="url(#gold)"/>
+  <rect x="95.36" y="122.24" width="38.4" height="11.52" rx="5.76" fill="#121212"/>
+  <circle cx="154.88" cy="128" r="8.16" fill="#121212"/>
 </svg>

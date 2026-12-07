@@ -1,11 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
-  <!-- Ready Data Backup, 16 px (16 units = 1 px). The ring is smooth. It ends at 225 degrees, where it runs at 45 degrees,
-       so the arrowhead's two short sides lie on pixel edges and stay sharp. The drive is drawn on the pixel grid. -->
-  <path d="M214.64 55.3 A113.1 113.1 0 1 1 48.03 48.03" fill="none" stroke="#EDBE50" stroke-width="32"/>
-  <path d="M80 16 H16 L80 80 Z" fill="#EDBE50"/>
+  <!-- Ready Data Backup, 16 px (16 units = 1 px). A small drive leaves room for a big arrowhead inside the icon.
+       The ring is smooth. It ends at 225 degrees, where it runs at 45 degrees, so the arrowhead's two short sides
+       lie on pixel edges and stay sharp. The drive is drawn on the pixel grid. -->
+  <path d="M206 62.55 A101.82 101.82 0 1 1 56 56" fill="none" stroke="#EDBE50" stroke-width="32"/>
+  <path d="M96 16 H16 L96 96 Z" fill="#EDBE50"/>
   <g shape-rendering="crispEdges">
-    <rect x="48" y="96" width="160" height="80" fill="#F2C75C"/>
-    <rect x="64" y="128" width="80" height="16" fill="#121212"/>
-    <rect x="160" y="128" width="32" height="16" fill="#121212"/>
+    <rect x="80" y="112" width="96" height="48" fill="#F2C75C"/>
+    <rect x="96" y="128" width="32" height="16" fill="#121212"/>
+    <rect x="144" y="128" width="16" height="16" fill="#121212"/>
   </g>
 </svg>
