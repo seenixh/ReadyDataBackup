@@ -61,13 +61,17 @@ public partial class MainWindow : Window
 
     private async void Repair_Click(object sender, RoutedEventArgs e) => await Model.RepairAsync();
 
-    private async void InstallUpdate_Click(object sender, RoutedEventArgs e) => await Model.InstallUpdateAsync(this);
-    private async void CheckUpdates_Click(object sender, RoutedEventArgs e) => await Model.CheckUpdatesAsync(manual: true);
+    private void SeeUpdate_Click(object sender, RoutedEventArgs e) => ShowUpdatesCard();
 
-    private void Repository_Click(object sender, RoutedEventArgs e)
+    /// <summary>Scrolls the Updates card to the top (See update, and after an update).</summary>
+    public void ShowUpdatesCard()
     {
-        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Model.RepositoryUrl) { UseShellExecute = true })?.Dispose(); }
-        catch (Exception ex) { Model.ShowMessage("Couldn't open the browser: " + ex.Message, error: true); }
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () =>
+        {
+            if (!UpdatesSection.IsVisible) return;
+            var top = UpdatesSection.TransformToAncestor(PageScroller).Transform(new Point(0, 0)).Y;
+            PageScroller.ScrollToVerticalOffset(Math.Max(0, PageScroller.VerticalOffset + top - 8));
+        });
     }
 
     private void Disconnect_Click(object sender, RoutedEventArgs e)

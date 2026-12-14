@@ -12,12 +12,44 @@ public partial class SettingsView : UserControl
     public SettingsView()
     {
         InitializeComponent();
-        DataContextChanged += (_, _) =>
+        DataContextChanged += (_, _) => Attach();
+        Loaded += (_, _) =>
         {
-            if (_vm != null) _vm.PasswordsCleared -= ClearPasswordBoxes;
-            _vm = DataContext as SettingsViewModel;
-            if (_vm != null) _vm.PasswordsCleared += ClearPasswordBoxes;
+            Attach();
+            ShowUpdatesCard();
         };
+        Unloaded += (_, _) => Detach();
+    }
+
+    private void Attach()
+    {
+        var vm = DataContext as SettingsViewModel;
+        if (ReferenceEquals(vm, _vm)) return;
+        Detach();
+        _vm = vm;
+        if (_vm == null) return;
+        _vm.PasswordsCleared += ClearPasswordBoxes;
+        _vm.UpdatesCardRequested += ShowUpdatesCard;
+    }
+
+    private void Detach()
+    {
+        if (_vm == null) return;
+        _vm.PasswordsCleared -= ClearPasswordBoxes;
+        _vm.UpdatesCardRequested -= ShowUpdatesCard;
+        _vm = null;
+    }
+
+    /// <summary>"See update", and the app opened again after an update: scroll the Updates card to the top.</summary>
+    private void ShowUpdatesCard()
+    {
+        if (!IsLoaded || _vm == null || !_vm.TakeUpdatesCardRequest()) return;
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () =>
+        {
+            if (!UpdatesSection.IsVisible) return;
+            var top = UpdatesSection.TransformToAncestor(PageScroller).Transform(new Point(0, 0)).Y;
+            PageScroller.ScrollToVerticalOffset(Math.Max(0, PageScroller.VerticalOffset + top - 8));
+        });
     }
 
     // PasswordBox.Password is deliberately not bindable; hand it to the view model directly.

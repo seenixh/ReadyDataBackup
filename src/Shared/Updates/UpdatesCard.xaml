@@ -1,0 +1,68 @@
+<!--
+  The Updates card, shared by Ready Data Backup (Settings) and the companion's window: each links this file in and
+  shows it inside a card of its own, with an UpdatesModel (ReadyDataBackup.Core\Updates) as its DataContext. It uses
+  only the styles both apps define (CardTitle, Caption, BtnIcon, BoolVis, HasVis) and the Fluent theme's brushes.
+-->
+<UserControl x:Class="ReadyDataBackup.Updates.UpdatesCard"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             AutomationProperties.Name="Updates and source code">
+    <StackPanel>
+        <TextBlock Text="Updates and source code" Style="{StaticResource CardTitle}" />
+        <TextBlock Text="{Binding IntroText}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+
+        <DockPanel Margin="0,14,0,0">
+            <Button DockPanel.Dock="Right" Click="Check_Click" IsEnabled="{Binding CanCheck}" VerticalAlignment="Center" Margin="12,0,0,0">
+                <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource BtnIcon}" Text="&#xE72C;" /><TextBlock Text="Check for updates" /></StackPanel>
+            </Button>
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="{Binding VersionText}" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding LastCheckedText}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+            </StackPanel>
+        </DockPanel>
+        <TextBlock Text="{Binding UpdatedText}" TextWrapping="Wrap" Margin="0,10,0,0" FontWeight="SemiBold"
+                   Foreground="{DynamicResource SystemFillColorSuccessBrush}"
+                   Visibility="{Binding UpdatedText, Converter={StaticResource HasVis}}" />
+        <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Margin="0,10,0,0"
+                   Visibility="{Binding Status, Converter={StaticResource HasVis}}" />
+        <TextBlock Text="{Binding Problem}" TextWrapping="Wrap" Margin="0,10,0,0" Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                   Visibility="{Binding Problem, Converter={StaticResource HasVis}}" />
+
+        <!-- A new version -->
+        <Border Margin="0,14,0,0" Padding="14,12" CornerRadius="8" Background="{DynamicResource SystemFillColorAttentionBackgroundBrush}"
+                Visibility="{Binding HasUpdate, Converter={StaticResource BoolVis}}">
+            <StackPanel>
+                <TextBlock Text="{Binding NewTitle}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <TextBox Text="{Binding Notes, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="200" Margin="0,8,0,0"
+                         VerticalScrollBarVisibility="Auto" AutomationProperties.Name="What's new" />
+                <ProgressBar Height="4" Margin="0,10,0,0" Maximum="100" Value="{Binding Progress, Mode=OneWay}"
+                             Visibility="{Binding IsDownloading, Converter={StaticResource BoolVis}}" />
+                <WrapPanel Margin="0,10,0,0">
+                    <Button Style="{DynamicResource AccentButtonStyle}" Click="Install_Click" IsEnabled="{Binding CanInstall}" Margin="0,0,8,8">
+                        <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource BtnIcon}" Text="&#xE896;" /><TextBlock Text="{Binding InstallText}" /></StackPanel>
+                    </Button>
+                    <Button Click="ReleasePage_Click" Margin="0,0,8,8">
+                        <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource BtnIcon}" Text="&#xE774;" /><TextBlock Text="Release page" /></StackPanel>
+                    </Button>
+                    <Button Click="Skip_Click" IsEnabled="{Binding CanSkip}" Content="{Binding SkipText}" Margin="0,0,8,8" />
+                </WrapPanel>
+                <TextBlock Text="{Binding HowText}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+            </StackPanel>
+        </Border>
+
+        <CheckBox IsChecked="{Binding CheckForUpdates}" Margin="0,16,0,0" Content="Check for updates automatically" />
+        <TextBlock Style="{StaticResource Caption}" Margin="28,0,0,0" TextWrapping="Wrap" Text="About once a day, in the background." />
+        <TextBlock Style="{StaticResource Caption}" Margin="0,10,0,0" TextWrapping="Wrap" Text="{Binding ClickOnlyText}" />
+
+        <TextBlock Text="What a check sends" FontWeight="SemiBold" Margin="0,16,0,0" />
+        <TextBlock Text="{Binding CheckSendsText}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+
+        <TextBlock Text="Source code" FontWeight="SemiBold" Margin="0,16,0,0" />
+        <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap">
+            <Hyperlink Click="Repository_Click"><Run Text="{Binding RepositoryText, Mode=OneWay}" /></Hyperlink>
+        </TextBlock>
+        <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0">
+            <Hyperlink Click="Releases_Click">All releases</Hyperlink><Run Text="      " /><Hyperlink Click="Issues_Click">Report a problem or suggest an idea</Hyperlink>
+        </TextBlock>
+    </StackPanel>
+</UserControl>

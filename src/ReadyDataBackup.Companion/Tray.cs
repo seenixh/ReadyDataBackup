@@ -34,8 +34,7 @@ public sealed class Tray : IDisposable
         _icon.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) _shell.ShowMain(); };
         _icon.BalloonTipClicked += (_, _) => _shell.ShowMain();
         _shell.Model.StatusChanged += Update;
-        _shell.Model.UpdateFound += release =>
-            Balloon("Update available", $"Ready Data Backup Companion {release.VersionText} is available. Open the companion to install it.");
+        _shell.Model.Updates.Notice += (title, text) => Balloon(title, text);
         Update();
     }
 

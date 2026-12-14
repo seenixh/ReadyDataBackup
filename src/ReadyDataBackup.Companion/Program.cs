@@ -9,6 +9,7 @@ namespace ReadyDataBackup.Companion;
 /// Modes:
 ///   (none)                 open the window (and the tray icon)
 ///   --tray                 start in the notification area only (Windows sign-in)
+///   --after-update         opened by Setup after Download and install, on the Updates card
 ///   --add "path" ...       File Explorer's "Back up with Ready Data Backup" (handed to the running copy if there is one)
 ///   --apply req res        the elevated administrator step (no window)
 ///   --cleanup              uninstall: stop sharing, remove the account and firewall rule (elevated)
@@ -20,7 +21,11 @@ public static class Program
         typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]
         ?? typeof(Program).Assembly.GetName().Version?.ToString(3) ?? "1.0.0";
 
-    private static readonly string InstanceName = $"ReadyDataBackupCompanion-{System.Diagnostics.Process.GetCurrentProcess().SessionId}-{UserKey()}";
+    /// <summary>A test copy: a data folder of its own (READYDATABACKUPCOMPANION_DATA), next to the real companion.</summary>
+    public static bool IsTestCopy { get; } = Environment.GetEnvironmentVariable(CompanionPaths.DataEnvVar) is { Length: > 0 };
+
+    private static readonly string InstanceName =
+        $"ReadyDataBackupCompanion-{System.Diagnostics.Process.GetCurrentProcess().SessionId}-{UserKey()}" + (IsTestCopy ? "-Test" : "");
 
     [STAThread]
     public static int Main(string[] args)
@@ -51,13 +56,14 @@ public static class Program
                 return 1;
             }
 
-            MenuPackage.SyncClassicMenu();
+            // (A test copy leaves the right-click menu to the real companion.)
+            if (!IsTestCopy) MenuPackage.SyncClassicMenu();
             var app = new App();
             app.InitializeComponent();
             var shell = new Shell(app);
             app.Startup += (_, _) =>
             {
-                shell.Start(showWindow: !startHidden && mode != "--add");
+                shell.Start(showWindow: !startHidden && mode != "--add", afterUpdate: mode == "--after-update");
                 StartListening(shell);
                 if (addPaths.Count > 0) shell.QueueAdd(addPaths);
             };

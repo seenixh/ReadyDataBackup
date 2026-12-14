@@ -28,6 +28,10 @@
   <ItemGroup>
     <!-- The GitHub update check, shared with the app without depending on ReadyDataBackup.Core. -->
     <Compile Include="..\ReadyDataBackup.Core\Updates\GitHubUpdates.cs" Link="GitHubUpdates.cs" />
+    <Compile Include="..\ReadyDataBackup.Core\Updates\UpdatesModel.cs" Link="UpdatesModel.cs" />
+    <!-- The Updates card, shared with the app. -->
+    <Page Include="..\Shared\Updates\UpdatesCard.xaml" Link="Updates\UpdatesCard.xaml" />
+    <Compile Include="..\Shared\Updates\UpdatesCard.xaml.cs" Link="Updates\UpdatesCard.xaml.cs" DependentUpon="UpdatesCard.xaml" />
   </ItemGroup>
 
   <ItemGroup>

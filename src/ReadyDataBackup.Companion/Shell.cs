@@ -34,11 +34,20 @@ public sealed class Shell
     public Dispatcher Dispatcher => _app.Dispatcher;
     public bool Exiting { get; private set; }
 
-    public void Start(bool showWindow)
+    /// <param name="afterUpdate">Setup opened the companion again after Download and install.</param>
+    public void Start(bool showWindow, bool afterUpdate = false)
     {
         _tray = new Tray(this);
         Model.ProblemAppeared += (title, text) => _tray?.Balloon(title, text, error: true);
+        // Download and install: Setup has its administrator rights and asks the companion to close; it opens it again.
+        Model.Updates.ExitRequested += Exit;
+        Model.Updates.ShowRequested += () =>
+        {
+            ShowMain();
+            _main?.ShowUpdatesCard();
+        };
         if (showWindow) ShowMain();
+        Model.Updates.Start(restartedBySetup: afterUpdate);
         _ = Model.RefreshAsync();
     }
 

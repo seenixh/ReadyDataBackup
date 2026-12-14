@@ -4,6 +4,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using ReadyDataBackup.Core.Models;
 using ReadyDataBackup.Core.Storage;
+using ReadyDataBackup.Core.Updates;
 using ReadyDataBackup.Core.Util;
 using ReadyDataBackup.Infrastructure;
 using ReadyDataBackup.Services;
@@ -20,10 +21,12 @@ internal static class UiEntry
     private const string ActivateEventName = @"Local\ReadyDataBackup.UI.Activate";
 
     /// <summary>Desktop app. Only one instance per session; a second launch brings the first to the front.</summary>
-    public static int RunGui(bool startHidden)
+    public static int RunGui(bool startHidden, bool afterUpdate = false)
     {
-        using var mutex = new Mutex(true, MutexName, out var first);
-        using var activate = new EventWaitHandle(false, EventResetMode.AutoReset, ActivateEventName);
+        // A test copy (its own data folder) runs next to the real app.
+        var test = ProjectLinks.IsTestCopy ? ".Test" : "";
+        using var mutex = new Mutex(true, MutexName + test, out var first);
+        using var activate = new EventWaitHandle(false, EventResetMode.AutoReset, ActivateEventName + test);
         if (!first)
         {
             if (!startHidden) activate.Set();
@@ -73,8 +76,22 @@ internal static class UiEntry
         {
             window.HideOnClose = services.Config.General.CloseToTray;
             if (services.Config.General.Theme != ThemeManager.Current) ThemeManager.Apply(services.Config.General.Theme);
+            vm.Updates.Model.SettingsChanged();
         };
         window.Closed += (_, _) => { exiting = true; app.Shutdown(); };
+        // Download and install: Setup has started and asks the app to close; it opens it again when it's done.
+        vm.Updates.Model.ExitRequested += () =>
+        {
+            exiting = true;
+            window.ReallyClosing = true;
+            window.Close();
+            app.Shutdown();
+        };
+        vm.Updates.Model.ShowRequested += () =>
+        {
+            vm.ShowUpdates();
+            window.BringToFront();
+        };
 
         var listener = new Thread(() =>
         {
@@ -88,6 +105,7 @@ internal static class UiEntry
 
         vm.Start();
         if (!startHidden) window.Show();
+        vm.Updates.Model.Start(restartedBySetup: afterUpdate);
         var code = app.Run();
         vm.Stop();
         tray.Dispose();

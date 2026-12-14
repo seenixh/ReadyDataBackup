@@ -61,6 +61,7 @@ public static class Program
             ("Core: settings export and import", SettingsExportImport),
             ("Companion: network jobs, catch-up, destination rules", CompanionJobRules),
             ("Updates: GitHub release parsing and version checks", UpdateParsing),
+            ("Updates: notes, remembered state and installer checks", UpdateStateAndNotes),
         };
 
         foreach (var (name, body) in tests)
@@ -172,6 +173,97 @@ public static class Program
             Check(GitHubUpdates.DescribeSetupExit(7, setupExe + ".missing").Contains("Nothing was changed"), "...or without it when there's no log");
         }
         finally { File.Delete(GitHubUpdates.SetupLogPath(setupExe)); }
+        return Task.CompletedTask;
+    }
+
+    private static Task UpdateStateAndNotes()
+    {
+        // Release notes as plain text for the Updates card.
+        var notes = GitHubUpdates.NotesToPlainText(
+            "## What's new\r\n\r\n- **Updates page** with [release notes](https://example.com)\r\n  - nested `item`\r\n\r\n\r\n\r\n" +
+            "> A quote\r\n\r\n| Part | Change |\r\n|---|---|\r\n| App | Faster |\r\n");
+        Check(notes == "What's new\n\n• Updates page with release notes\n  • nested item\n\nA quote\n\n• App — Faster", "notes: headings, bullets, links, code, quotes and tables");
+        Check(GitHubUpdates.NotesToPlainText(null) == "" && GitHubUpdates.NotesToPlainText("  ") == "", "notes: none");
+        var withBody = GitHubUpdates.Parse("""
+            { "tag_name": "v1.2.0", "body": "- One\n- Two", "html_url": "https://github.com/seenixh/ReadyDataBackup/releases/tag/v1.2.0", "assets": [] }
+            """)!;
+        Check(withBody.Notes == "- One\n- Two", "a release's notes are read");
+
+        // The product name an installer must carry, by its file name.
+        Check(ProjectLinks.ProductOf("ReadyDataBackup-Setup-1.2.0.exe") == "Ready Data Backup", "product of the installer for both apps");
+        Check(ProjectLinks.ProductOf("ReadyDataBackupCompanion-Setup-1.2.0.exe") == "Ready Data Backup Companion", "product of the companion's installer");
+        // (This test runner's file details say "Ready Data Backup", like every project here, and the current version.)
+        string? Refused(string product, string current)
+        {
+            try
+            {
+                GitHubUpdates.CheckInstallerFile(Environment.ProcessPath!, product, current);
+                return null;
+            }
+            catch (InvalidOperationException ex) { return ex.Message; }
+        }
+        Check(Refused("Ready Data Backup Companion", "1.0.0")?.Contains("isn't the Ready Data Backup Companion installer") == true,
+            "another product's file is refused");
+        Check(Refused("Ready Data Backup", "99.0.0")?.Contains("isn't newer") == true, "a file that isn't newer is refused");
+        Check(Refused("Ready Data Backup", "1.0.0") == null, "the product's newer file is accepted");
+        Check(UpdatesModel.CloseEventName(1234) == @"Local\ReadyDataBackup.UpdateClose.1234", "the event Setup sets to close the app (UpdateFromApp.iss)");
+
+        // A test feed and downloads from this PC only for a test copy.
+        const string local = """
+            { "tag_name": "v1.2.0", "assets": [ { "name": "ReadyDataBackup-Setup-1.2.0.exe", "size": 5, "browser_download_url": "http://127.0.0.1:8769/a.exe" } ] }
+            """;
+        var savedData = Environment.GetEnvironmentVariable(AppPaths.DataEnvVar);
+        var savedFeed = Environment.GetEnvironmentVariable("READYDATABACKUP_UPDATE_URL");
+        try
+        {
+            Environment.SetEnvironmentVariable(AppPaths.DataEnvVar, null);
+            Environment.SetEnvironmentVariable("READYDATABACKUP_UPDATE_URL", "http://127.0.0.1:8769/latest");
+            Check(ProjectLinks.TestFeed == null && GitHubUpdates.Parse(local)!.Assets.Count == 0, "the real app ignores a test feed and downloads from this PC");
+            Environment.SetEnvironmentVariable(AppPaths.DataEnvVar, Path.Combine(_work, "update-test-copy"));
+            Check(ProjectLinks.TestFeed == "http://127.0.0.1:8769/latest" && GitHubUpdates.Parse(local)!.Assets.Count == 1, "a test copy reads a test feed on this PC");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(AppPaths.DataEnvVar, savedData);
+            Environment.SetEnvironmentVariable("READYDATABACKUP_UPDATE_URL", savedFeed);
+        }
+
+        // What's remembered between runs, and how an update went.
+        var file = Path.Combine(_work, "update-state", UpdateState.FileName);
+        Check(UpdateState.Load(file).Installing == null, "no state file: nothing remembered");
+        var state = new UpdateState { SkipVersion = "1.2.0", Installing = "1.2.1", InstallerPid = 42, LastCheckUtc = new DateTime(2026, 12, 13, 8, 0, 0, DateTimeKind.Utc) };
+        state.Save(file);
+        var loaded = UpdateState.Load(file);
+        Check(loaded.SkipVersion == "1.2.0" && loaded.Installing == "1.2.1" && loaded.InstallerPid == 42 && loaded.LastCheckUtc?.Hour == 8, "the state is saved and read back");
+        Check(loaded.IsSkipped(withBody) && !new UpdateState().IsSkipped(withBody), "a skipped version");
+        File.WriteAllText(file, "{ not json");
+        Check(UpdateState.Load(file).SkipVersion == null, "a damaged state file is ignored");
+
+        var log = Path.Combine(_work, "update-state", "setup.log");
+        File.WriteAllLines(log,
+        [
+            "2026-12-13 08:46:36.619   PrepareToInstall failed: Ready Data Backup was not installed or updated.",
+            "                          A backup or health check is running right now.",
+            "                          Details: C:\\Temp\\ReadyDataBackup-Setup-1.2.1 (server).log",
+            "2026-12-13 08:46:36.700   Need to restart Windows? No",
+        ]);
+        UpdateState Installing(int pid = 0) => new() { Installing = "1.2.1", InstallerPid = pid, InstallerLog = log };
+
+        var s1 = new UpdateState();
+        Check(s1.AfterStart("1.2.0", true, _ => false, out _, out _) == UpdateOutcome.None, "nothing to say without an update");
+        var s2 = Installing();
+        Check(s2.AfterStart("1.2.1", true, _ => false, out var v2, out _) == UpdateOutcome.Installed && v2 == "1.2.1" && s2.Installing == null,
+            "updated: said once");
+        var s3 = Installing(7);
+        Check(s3.AfterStart("1.2.0", true, _ => true, out _, out var why3) == UpdateOutcome.NotInstalled && s3.Installing == null,
+            "not updated (opened again by Setup): said once");
+        Check(why3 == "A backup or health check is running right now.", "...with Setup's reason, without repeating that it wasn't installed or its log");
+        var s4 = Installing(7);
+        Check(s4.AfterStart("1.2.0", false, pid => pid == 7, out _, out _) == UpdateOutcome.None && s4.Installing == "1.2.1",
+            "opened by hand while Setup still runs: nothing said yet");
+        Check(s4.AfterStart("1.2.0", false, _ => false, out _, out _) == UpdateOutcome.NotInstalled, "...and said once Setup has ended");
+        var s5 = Installing();
+        Check(s5.AfterStart("1.3.0", false, _ => false, out _, out _) == UpdateOutcome.Installed, "a newer version than the one installed counts as updated");
         return Task.CompletedTask;
     }
 

@@ -62,9 +62,9 @@
             <!-- New version on GitHub -->
             <Border DockPanel.Dock="Bottom" Margin="8,10,8,0" Padding="12,10" CornerRadius="8"
                     Background="{DynamicResource SystemFillColorAttentionBackgroundBrush}"
-                    Visibility="{Binding Updates.HasUpdate, Converter={StaticResource BoolVis}}">
+                    Visibility="{Binding Updates.Model.ShowBadge, Converter={StaticResource BoolVis}}">
                 <StackPanel>
-                    <TextBlock Text="{Binding Updates.AvailableTitle}" TextWrapping="Wrap" FontSize="12" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding Updates.Model.NewTitle}" TextWrapping="Wrap" FontSize="12" FontWeight="SemiBold" />
                     <Button Command="{Binding ShowUpdateCommand}" Content="See update" Margin="0,8,0,0" HorizontalAlignment="Left" Padding="10,4" />
                 </StackPanel>
             </Border>

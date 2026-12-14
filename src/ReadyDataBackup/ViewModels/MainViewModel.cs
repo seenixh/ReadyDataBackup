@@ -24,7 +24,7 @@ public sealed class MainViewModel : ObservableObject
         Drives = new DrivesViewModel(services);
         Updates = new UpdateViewModel(services);
         Settings = new SettingsViewModel(services, Updates);
-        ShowUpdateCommand = new RelayCommand(() => SelectedPage = Settings);
+        ShowUpdateCommand = new RelayCommand(ShowUpdates);
         Pages = [Dashboard, Jobs, History, Restore, Drives, Settings];
         _selected = Dashboard;
 
@@ -88,6 +88,13 @@ public sealed class MainViewModel : ObservableObject
     }
 
     public void Navigate(PageViewModel page) => SelectedPage = page;
+
+    /// <summary>Settings, scrolled to its Updates card.</summary>
+    public void ShowUpdates()
+    {
+        Settings.RequestUpdatesCard();
+        SelectedPage = Settings;
+    }
 
     /// <summary>
     /// Status colours are resolved by converters, which don't react to a theme switch. Re-creating the page view

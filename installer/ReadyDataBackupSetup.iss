@@ -17,6 +17,15 @@
 ;     A new server's web dashboard is turned on when the READYDATABACKUP_WEB_PASSWORD environment variable holds its
 ;     password (at least 8 characters).
 ; Without /ROLE a silent run updates whichever of the two apps is installed.
+;
+; Download and install in either app (1.2.0 and later) runs this Setup with /SILENT /UPDATE=click /UPDATEPID=<pid>
+; /ROLE=server|companion: it asks that app to close, updates it, and opens it again afterwards, also when the update
+; didn't go in (UpdateFromApp.iss). Versions before 1.2.0 pass /VERYSILENT /ROLE=server /RELAUNCH=1 (or
+; /ROLE=companion), which works as before.
+;
+; A test build (/DTestDir=<folder> /DPartsDir=<test parts>) installs nothing on the PC: it needs no administrator
+; rights and "installs" the apps in <folder>\server and <folder>\companion with stand-in parts, to test updates from
+; test copies of the apps.
 
 #ifndef AppVersion
   #define AppVersion "1.0.0"
@@ -36,7 +45,11 @@
 #define CompanionAppId "{D9DDB43D-2FD3-4F68-8467-C8E4ECBA9822}"
 
 [Setup]
+#ifdef TestDir
+AppId={{5C0F3B7E-2A61-4D8E-9B47-6E1D20C9A3F5}
+#else
 AppId={{EF654A18-417D-45E7-B910-93D0922E9965}
+#endif
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
@@ -51,12 +64,20 @@ CreateAppDir=no
 Uninstallable=no
 DisableProgramGroupPage=yes
 DisableReadyPage=yes
+#ifdef TestDir
+PrivilegesRequired=lowest
+OutputDir={#TestDir}\setup
+Compression=lzma2/fast
+#else
 PrivilegesRequired=admin
 OutputDir=..\dist
+#endif
 OutputBaseFilename=ReadyDataBackup-Setup-{#AppVersion}
 SetupIconFile=..\src\ReadyDataBackup\Assets\app.ico
 ; The two installers inside are compressed already.
+#ifndef TestDir
 Compression=lzma2/max
+#endif
 SolidCompression=no
 WizardStyle=modern
 ArchitecturesAllowed=x64compatible
@@ -80,10 +101,13 @@ Source: "{#PartsDir}\{#CompanionSetup}"; Flags: dontcopy nocompression
 Filename: "{code:InstalledExe|server}"; Description: "Open {#ServerName}"; Flags: nowait postinstall skipifsilent runascurrentuser; Check: Installed('server')
 Filename: "{code:InstalledExe|companion}"; Description: "Open {#CompanionName}"; Flags: nowait postinstall skipifsilent runasoriginaluser; Check: Installed('companion')
 ; After a silent install or update the companion goes back next to the clock, as the user who ran Setup. (Its own
-; installer can't do that: it runs from this elevated Setup.)
+; installer can't do that: it runs from this elevated Setup.) After Download and install it opens again instead
+; (DeinitializeSetup).
 Filename: "{code:InstalledExe|companion}"; Parameters: "--tray"; Flags: nowait runasoriginaluser; Check: StartCompanionInTray
 
 [Code]
+#include "UpdateFromApp.iss"
+
 const
   UninstallKey = 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\';
   PasswordEnvVar = 'READYDATABACKUP_WEB_PASSWORD';
@@ -115,9 +139,15 @@ begin
     Result := UninstallKey + '{#CompanionAppId}_is1';
 end;
 
+function InstalledExe(Role: String): String; forward;
+
 function RoleInstalled(Role: String): Boolean;
 begin
+#ifdef TestDir
+  Result := FileExists(InstalledExe(Role));
+#else
   Result := RegKeyExists(HKLM64, RoleKey(Role));
+#endif
 end;
 
 function RoleVersion(Role: String): String;
@@ -129,6 +159,13 @@ function InstalledExe(Role: String): String;
 var
   Dir: String;
 begin
+#ifdef TestDir
+  if Role = 'server' then
+    Result := '{#TestDir}\server\{#ServerExe}'
+  else
+    Result := '{#TestDir}\companion\{#CompanionExe}';
+  exit;
+#endif
   if not RegQueryStringValue(HKLM64, RoleKey(Role), 'InstallLocation', Dir) or (Dir = '') then
     if Role = 'server' then
       Dir := ExpandConstant('{commonpf64}\{#ServerName}')
@@ -151,7 +188,7 @@ end;
 
 function StartCompanionInTray: Boolean;
 begin
-  Result := WizardSilent and CompanionInstalledNow;
+  Result := WizardSilent and CompanionInstalledNow and not UpdatingFromApp;
 end;
 
 { An earlier install already chose a web password: keep its web settings (they're changed in the app). }
@@ -492,7 +529,8 @@ begin
   Password := '';
   if Role = 'server' then
   begin
-    if ExpandConstant('{param:RELAUNCH|0}') = '1' then Params := Params + ' /RELAUNCH=1';
+    // An older app's update: the server's installer opens it again. (After Download and install this Setup does.)
+    if (ExpandConstant('{param:RELAUNCH|0}') = '1') and not UpdatingFromApp then Params := Params + ' /RELAUNCH=1';
     if not WebAlreadySetUp then
     begin
       if not WizardSilent then
@@ -554,7 +592,7 @@ begin
   if (Code = 7) or (Code = 8) then Reason := MessagesInLog(PartLog, True);
   if Reason = '' then
     case Code of
-      2, 5: Reason := 'Its installer was cancelled.';
+      2, 5: Reason := 'Its installer was canceled.';
       7, 8: Reason := 'Its installer stopped before installing.';
     else
       Reason := 'Its installer stopped with code ' + IntToStr(Code) + '.';
@@ -565,6 +603,8 @@ end;
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := '';
+  // Download and install: the app closes now (Setup has its administrator rights), and opens again at the end.
+  CloseUpdatingApp;
   ServerChosen := False;
   CompanionChosen := False;
   if not WizardSilent then
@@ -597,4 +637,14 @@ begin
   finally
     if not WizardSilent then ProgressPage.Hide;
   end;
+end;
+
+{ After Download and install: open the app that started it again, updated or not (it says how it went). }
+procedure DeinitializeSetup;
+begin
+  if not UpdatingFromApp then exit;
+  if (RoleParam = 'server') or ((RoleParam = '') and ServerChosen) then
+    StartAppAfterUpdate(InstalledExe('server'), False)
+  else if (RoleParam = 'companion') or ((RoleParam = '') and CompanionChosen) then
+    StartAppAfterUpdate(InstalledExe('companion'), True);
 end;

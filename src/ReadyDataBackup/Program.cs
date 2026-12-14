@@ -10,6 +10,7 @@ namespace ReadyDataBackup;
 /// One executable, three roles:
 ///   (no args)            desktop app
 ///   --tray               desktop app started hidden in the notification area (used at logon)
+///   --after-update       desktop app opened by Setup after Download and install, on Settings › Updates
 ///   --run-job ID         headless backup run (used by Task Scheduler, runs as SYSTEM)
 ///   --monitor            headless health check / alerting (used by Task Scheduler)
 ///   --service            background Windows service hosting the web dashboard
@@ -44,7 +45,8 @@ public static class Program
         if (Has("--uninstall")) return Headless.Setup("uninstall");
         if (Has("--export-settings")) return Headless.ExportSettings(Arg("--export-settings"));
         if (Has("--screenshots")) return UiEntry.RunScreenshots(Arg("--screenshots") ?? Path.Combine(Path.GetTempPath(), "ReadyDataBackupShots"));
-        return UiEntry.RunGui(startHidden: Has("--tray"));
+        // --after-update: Setup opens the app again after Download and install (Settings › Updates says how it went).
+        return UiEntry.RunGui(startHidden: Has("--tray"), afterUpdate: Has("--after-update"));
     }
 }
 

@@ -11,6 +11,15 @@
 ;   - starts the companion next to the clock when anyone signs in to Windows.
 ; Uninstalling stops sharing every folder, removes the backup account and firewall rule, and tells the backup server
 ; (backups already made stay on the server).
+;
+; Download and install in the companion (1.2.0 and later) runs this Setup with /SILENT /UPDATE=click /UPDATEPID=<pid>:
+; after Windows' administrator prompt it asks the companion to close, updates it and opens it again for the user who
+; clicked, also when the update didn't go in (UpdateFromApp.iss). Older companions pass /VERYSILENT and get it back
+; next to the clock, as before.
+;
+; A test build (/DTestDir=<folder>) changes nothing on the PC but the files in <folder>\companion: no administrator
+; rights, no right-click menu, no start at sign-in, and other copies of the companion are left alone. /DTestFail
+; makes it stop before installing, as a failed update would.
 
 #ifndef AppVersion
   #define AppVersion "1.0.0"
@@ -29,7 +38,11 @@
 #define MenuPackageName "ReadyDataBackup.Companion"
 
 [Setup]
+#ifdef TestDir
+AppId={{8B2E6F14-93C7-4A05-B1D8-7F42C6E0A9D3}
+#else
 AppId={{D9DDB43D-2FD3-4F68-8467-C8E4ECBA9822}
+#endif
 AppPublisherURL=https://github.com/seenixh/ReadyDataBackup
 AppSupportURL=https://github.com/seenixh/ReadyDataBackup/issues
 AppUpdatesURL=https://github.com/seenixh/ReadyDataBackup/releases
@@ -39,17 +52,31 @@ AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
 AppPublisher=seenixh
+#ifdef TestDir
+DefaultDirName={#TestDir}\companion
+Uninstallable=no
+#else
 DefaultDirName={autopf}\{#AppName}
+#endif
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
 DisableDirPage=auto
+#ifdef TestDir
+PrivilegesRequired=lowest
+OutputDir={#TestDir}\setup
+#else
 PrivilegesRequired=admin
 OutputDir=..\dist
+#endif
 OutputBaseFilename=ReadyDataBackupCompanion-Setup-{#AppVersion}
 SetupIconFile=..\src\ReadyDataBackup.Companion\Assets\app.ico
 UninstallDisplayIcon={app}\{#AppExe}
 UninstallDisplayName={#AppName}
+#ifdef TestDir
+Compression=lzma2/fast
+#else
 Compression=lzma2/max
+#endif
 SolidCompression=yes
 WizardStyle=modern
 ArchitecturesAllowed=x64compatible
@@ -59,16 +86,20 @@ MinVersion=10.0
 CloseApplications=no
 RestartApplications=no
 ; Tells File Explorer about the new right-click entries.
+#ifndef TestDir
 ChangesAssociations=yes
+#endif
 SetupLogging=yes
 VersionInfoVersion={#AppVersion}
 VersionInfoProductName={#AppName}
 VersionInfoCompany=seenixh
 VersionInfoDescription={#AppName} Setup
 
+#ifndef TestDir
 [Dirs]
 ; Pairing and last status: every user of this PC uses the same link to the backup server.
 Name: "{commonappdata}\ReadyDataBackupCompanion\client"; Permissions: users-modify
+#endif
 
 [InstallDelete]
 ; Menu handlers renamed by an earlier update because File Explorer still had them loaded (see PrepareToInstall).
@@ -76,6 +107,7 @@ Type: files; Name: "{app}\ReadyDataBackupShell.*.old"
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "{#ShellDll}"; Flags: ignoreversion recursesubdirs createallsubdirs
+#ifndef TestDir
 ; The Windows 11 menu handler: File Explorer may have it loaded, so it may only go away at the next restart.
 ; Its package is registered right after it is copied, before [Run] starts the companion (which checks for it).
 Source: "{#SourceDir}\{#ShellDll}"; DestDir: "{app}"; Flags: ignoreversion uninsrestartdelete skipifsourcedoesntexist; AfterInstall: RegisterMenuPackage
@@ -103,6 +135,7 @@ Root: HKLM; Subkey: "Software\Classes\Directory\Background\shell\{#VerbKey}\comm
 Root: HKLM; Subkey: "Software\Classes\Drive\shell\{#VerbKey}"; ValueType: string; ValueName: ""; ValueData: "{#VerbText}"; Flags: uninsdeletekey
 Root: HKLM; Subkey: "Software\Classes\Drive\shell\{#VerbKey}"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#AppExe}"",0"
 Root: HKLM; Subkey: "Software\Classes\Drive\shell\{#VerbKey}\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExe}"" --add ""%1"""
+#endif
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "Open {#AppName}"; Flags: nowait postinstall skipifsilent runasoriginaluser
@@ -110,6 +143,7 @@ Filename: "{app}\{#AppExe}"; Description: "Open {#AppName}"; Flags: nowait posti
 ; passes /NOSTART=1 and starts it itself: from there this Setup runs elevated and would start it as administrator.
 Filename: "{app}\{#AppExe}"; Parameters: "--tray"; Flags: nowait runasoriginaluser; Check: StartInTray
 
+#ifndef TestDir
 [UninstallRun]
 ; Remove the Windows 11 menu entry (the identity package) for every user.
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Command ""Get-AppxPackage -AllUsers -Name {#MenuPackageName} | Remove-AppxPackage -AllUsers"""; Flags: runhidden waituntilterminated; RunOnceId: "RemoveMenuPackage"
@@ -119,8 +153,11 @@ Filename: "{app}\{#AppExe}"; Parameters: "--cleanup"; Flags: runhidden waituntil
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{commonappdata}\ReadyDataBackupCompanion"
+#endif
 
 [Code]
+#include "UpdateFromApp.iss"
+
 var
   DownloadPage: TDownloadWizardPage;
 
@@ -193,13 +230,21 @@ var
   OldDll: String;
 begin
   Result := '';
+  // Download and install: the companion closes now (Setup has its administrator rights), and opens again at the end.
+  CloseUpdatingApp;
+#ifdef TestFail
+  Result := 'This test installer stops here (/DTestFail).';
+  exit;
+#endif
   if not RuntimeInstalled then
   begin
     Result := InstallRuntime;
     if Result <> '' then exit;
   end;
+#ifndef TestDir
   // Replace the running copy (every signed-in user's); it is started again at the end.
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM {#AppExe}', '', SW_HIDE, ewWaitUntilTerminated, Code);
+#endif
   // File Explorer keeps the menu handler loaded. A loaded DLL can't be replaced but can be renamed; the old copy is
   // deleted by the next update ([InstallDelete]).
   OldDll := ExpandConstant('{app}\{#ShellDll}');
@@ -209,7 +254,22 @@ end;
 
 function StartInTray: Boolean;
 begin
-  Result := WizardSilent and (ExpandConstant('{param:NOSTART|0}') <> '1');
+  Result := WizardSilent and (ExpandConstant('{param:NOSTART|0}') <> '1') and not UpdatingFromApp;
+end;
+
+{ After Download and install: open the companion again for the user who clicked, updated or not (it says how it went).
+  Not when the installer for both apps runs this one (/NOSTART=1): that one opens it. }
+procedure DeinitializeSetup;
+var
+  Exe: String;
+begin
+  if not UpdatingFromApp or (ExpandConstant('{param:NOSTART|0}') = '1') then exit;
+  try
+    Exe := ExpandConstant('{app}\{#AppExe}');
+  except
+    Exe := ExpandConstant('{autopf}\{#AppName}\{#AppExe}');
+  end;
+  StartAppAfterUpdate(Exe, True);
 end;
 
 function IsWindows11: Boolean;

@@ -1,6 +1,7 @@
 <UserControl x:Class="ReadyDataBackup.Views.SettingsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:u="clr-namespace:ReadyDataBackup.Updates">
     <UserControl.Resources>
         <Style x:Key="Num" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
             <Setter Property="Width" Value="90" />
@@ -30,7 +31,7 @@
             </DockPanel>
         </Border>
 
-        <ScrollViewer Grid.Row="1" Style="{StaticResource PageScroll}">
+        <ScrollViewer x:Name="PageScroller" Grid.Row="1" Style="{StaticResource PageScroll}">
             <StackPanel Margin="36,4,36,36" MaxWidth="980" HorizontalAlignment="Left">
 
                 <!-- Appearance -->
@@ -513,40 +514,9 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Updates -->
-                <Border Style="{StaticResource SectionCard}">
-                    <StackPanel>
-                        <TextBlock Text="Updates" Style="{StaticResource CardTitle}" />
-                        <TextBlock Style="{StaticResource Caption}"
-                                   Text="New versions are published on GitHub. Checking sends an anonymous request to GitHub; nothing about this PC or its backups is sent." />
-                        <CheckBox IsChecked="{Binding Draft.General.CheckForUpdates}" Margin="0,12,0,0"
-                                  Content="Check for updates when the app starts and once a day (saved with Save settings)" />
-
-                        <Border Margin="0,12,0,0" Padding="14,10" CornerRadius="8" Background="{DynamicResource SystemFillColorAttentionBackgroundBrush}"
-                                Visibility="{Binding Updates.HasUpdate, Converter={StaticResource BoolVis}}">
-                            <StackPanel>
-                                <TextBlock Text="{Binding Updates.AvailableTitle}" FontWeight="SemiBold" />
-                                <TextBlock Text="{Binding Updates.AvailableDetail}" Style="{StaticResource Caption}" Margin="0,2,0,0" />
-                                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                                    <Button Command="{Binding Updates.InstallCommand}" Style="{DynamicResource AccentButtonStyle}" Margin="0,0,8,0">
-                                        <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource BtnIcon}" Text="&#xE896;" /><TextBlock Text="Download and install" /></StackPanel>
-                                    </Button>
-                                    <Button Command="{Binding Updates.OpenReleaseCommand}" Content="What's new" />
-                                </StackPanel>
-                            </StackPanel>
-                        </Border>
-
-                        <ProgressBar Margin="0,12,0,0" Height="4" Maximum="100" Value="{Binding Updates.Progress, Mode=OneWay, TargetNullValue=0}"
-                                     Visibility="{Binding Updates.ShowProgress, Converter={StaticResource BoolVis}}" />
-                        <TextBlock Text="{Binding Updates.Status}" TextWrapping="Wrap" Margin="0,10,0,0"
-                                   Visibility="{Binding Updates.Status, Converter={StaticResource HasVis}}" />
-                        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                            <Button Command="{Binding Updates.CheckCommand}" Margin="0,0,8,0">
-                                <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource BtnIcon}" Text="&#xE72C;" /><TextBlock Text="Check now" /></StackPanel>
-                            </Button>
-                            <Button Command="{Binding Updates.OpenReleaseCommand}" Content="All versions" />
-                        </StackPanel>
-                    </StackPanel>
+                <!-- Updates and source code (shared with the companion: src\Shared\Updates) -->
+                <Border x:Name="UpdatesSection" Style="{StaticResource SectionCard}">
+                    <u:UpdatesCard DataContext="{Binding Updates.Model}" />
                 </Border>
 
                 <!-- About -->
@@ -558,11 +528,7 @@
                             <TextBlock TextWrapping="Wrap" FontSize="12"
                                        Text="This software has not been thoroughly tested. Use it at your own risk, and keep another copy of anything important." />
                         </Border>
-                        <TextBlock Style="{StaticResource Caption}" Margin="0,10,0,0">
-                            <Run Text="Source code, versions and problem reports: " />
-                            <Hyperlink Command="{Binding Updates.OpenRepositoryCommand}"><Run Text="{Binding Updates.RepositoryUrl, Mode=OneWay}" /></Hyperlink>
-                        </TextBlock>
-                        <TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0"><Run Text="Program: " /><Run Text="{Binding ExePath, Mode=OneWay}" /></TextBlock>
+                        <TextBlock Style="{StaticResource Caption}" Margin="0,10,0,0"><Run Text="Program: " /><Run Text="{Binding ExePath, Mode=OneWay}" /></TextBlock>
                         <TextBlock Style="{StaticResource Caption}"><Run Text="Data, logs and history: " /><Run Text="{Binding DataFolder, Mode=OneWay}" /></TextBlock>
                         <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
                             <Button Command="{Binding OpenDataFolderCommand}" Content="Open data folder" Margin="0,0,8,0" />

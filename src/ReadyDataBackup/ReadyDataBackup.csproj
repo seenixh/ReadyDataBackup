@@ -30,6 +30,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The Updates card, shared with the companion. -->
+    <Page Include="..\Shared\Updates\UpdatesCard.xaml" Link="Updates\UpdatesCard.xaml" />
+    <Compile Include="..\Shared\Updates\UpdatesCard.xaml.cs" Link="Updates\UpdatesCard.xaml.cs" DependentUpon="UpdatesCard.xaml" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\ReadyDataBackup.Core\ReadyDataBackup.Core.csproj" />
     <ProjectReference Include="..\ReadyDataBackup.Server\ReadyDataBackup.Server.csproj" />
   </ItemGroup>

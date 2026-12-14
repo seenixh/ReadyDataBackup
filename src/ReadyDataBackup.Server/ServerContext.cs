@@ -197,8 +197,17 @@ public sealed class ServerContext
                 finally { Interlocked.Exchange(ref _updateChecking, 0); }
             });
         }
-        return _update;
+        if (_update is { } found && DateTime.UtcNow - _skipReadUtc > TimeSpan.FromSeconds(30))
+        {
+            // "Skip this version" in the app's Settings › Updates: no reminder here either.
+            _skipReadUtc = DateTime.UtcNow;
+            _skipped = UpdateState.Load(Path.Combine(Paths.Root, UpdateState.FileName)).SkipVersion;
+        }
+        return _update is { } u && u.VersionText == _skipped ? null : _update;
     }
+
+    private DateTime _skipReadUtc;
+    private string? _skipped;
 
     // ---- Previews (dry runs) run inside the service --------------------------------------------------
 

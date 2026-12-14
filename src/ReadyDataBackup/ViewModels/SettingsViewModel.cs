@@ -67,6 +67,24 @@ public sealed partial class SettingsViewModel : PageViewModel
     public bool IsBusy { get => _busy; private set => Set(ref _busy, value); }
 
     public UpdateViewModel Updates { get; }
+
+    private bool _showUpdates;
+
+    /// <summary>The view scrolls to the Updates card (now, or when it's shown next).</summary>
+    public event Action? UpdatesCardRequested;
+
+    public void RequestUpdatesCard()
+    {
+        _showUpdates = true;
+        UpdatesCardRequested?.Invoke();
+    }
+
+    public bool TakeUpdatesCardRequest()
+    {
+        var r = _showUpdates;
+        _showUpdates = false;
+        return r;
+    }
     public string DataFolder => _s.Paths.Root;
     public string ExePath => _s.ExePath;
     public string VersionText => $"Ready Data Backup {ServiceHost.Version} · .NET {Environment.Version} · {(_s.IsElevated ? "running as administrator" : "NOT running as administrator")}";
@@ -388,9 +406,12 @@ public sealed partial class SettingsViewModel : PageViewModel
             c.Notifications = Json.Clone(draft.Notifications);
             c.Notifications.Email.ProtectedPassword = emailPassword ?? keepEmailPassword;
             c.Monitor = Json.Clone(draft.Monitor);
+            // The theme and "Check for updates automatically" are saved as soon as they're changed.
             var theme = c.General.Theme;
+            var checkForUpdates = c.General.CheckForUpdates;
             c.General = Json.Clone(draft.General);
             c.General.Theme = theme;
+            c.General.CheckForUpdates = checkForUpdates;
             c.Remote.Enabled = draft.Remote.Enabled;
             c.Remote.Port = draft.Remote.Port;
             c.Remote.UseHttps = draft.Remote.UseHttps;

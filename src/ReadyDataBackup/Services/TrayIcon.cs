@@ -54,11 +54,10 @@ public sealed class TrayIcon : IDisposable
 
         _eventsPos = s.History.EventsFileLength();
         vm.StatusChanged += UpdateStatus;
-        vm.Updates.Found += release =>
+        vm.Updates.Model.Notice += (title, text) =>
         {
             if (_s.Config.Notifications.DesktopEnabled)
-                _icon.ShowBalloonTip(10_000, "Update available",
-                    $"Ready Data Backup {release.VersionText} is available. Open Settings › Updates to install it.", Forms.ToolTipIcon.Info);
+                _icon.ShowBalloonTip(10_000, title, text, Forms.ToolTipIcon.Info);
         };
         UpdateStatus(vm.StatusKind, vm.StatusText);
 
