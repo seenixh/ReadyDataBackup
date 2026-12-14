@@ -319,8 +319,8 @@ RDB.pages.settings = {
         h("td", { class: "hide-narrow small" }, fmtTime(x.createdUtc)), h("td", { class: "small" }, fmtRel(x.lastSeenUtc)))))));
 
     const saveBtn = () => h("button", { type: "button", class: "primary", onclick: (e) => busy(e, save) }, "Save settings");
-    fill(main, 
-      h("div", { class: "page-head" }, h("div", { class: "grow" }, h("h1", null, "Settings"), h("div", { class: "muted small" }, "Shared with the desktop app on the server.")), saveBtn()),
+    // The cards, beside a list of them and Find a setting (settings-index.js)
+    const cards = h("div", { class: "set-cards" },
       card("Appearance", "Theme for this browser. The desktop app has its own setting.", themePicker()),
       card("E-mail alerts", null, h("div", { class: "stack" }, check("notifications.email.enabled", "Send e-mail alerts"),
         h("div", { class: "form-grid" }, text("notifications.email.smtpHost", "SMTP server", "e.g. smtp.gmail.com"), num("notifications.email.port", "Port", "587 (STARTTLS) or 465", 1, 65535),
@@ -372,6 +372,11 @@ RDB.pages.settings = {
         h("div", { class: "banner s-warn", style: { marginBottom: 0 } }, h("span", { class: "grow small" }, "This software has not been thoroughly tested. Use it at your own risk, and keep another copy of anything important.")),
         h("div", { class: "small muted" }, "Source code, new versions and problem reports: ", h("a", { href: REPO_URL, target: "_blank", rel: "noopener noreferrer" }, REPO_URL)))),
       h("div", { class: "row", style: { justifyContent: "flex-end", marginTop: "16px" } }, saveBtn()));
+    const index = settingsIndex();
+    fill(main,
+      h("div", { class: "page-head" }, h("div", { class: "grow" }, h("h1", null, "Settings"), h("div", { class: "muted small" }, "Shared with the desktop app on the server.")), saveBtn()),
+      h("div", { class: "set-wrap" }, h("div", { class: "set-page" }, index, cards)));
+    return attachSettingsIndex({ index, page: cards });
   },
 };
 
@@ -414,7 +419,7 @@ function companionCard(c, card) {
 
   const pcs = c.pcs.length ? c.pcs.map((pc) => h("div", { style: { borderTop: "1px solid var(--border)", paddingTop: "10px", marginTop: "10px" } },
     h("div", { class: "row" }, h("strong", null, "🖥 " + pc.computer), pill(pc.online ? "On the network" : "Not seen recently", pc.online ? "s-good" : "s-neutral"),
-      h("span", { class: "grow" }), h("button", { type: "button", onclick: () => removePc(pc) }, "Remove…")),
+      h("span", { class: "grow" }), h("button", { type: "button", "aria-label": `Remove ${pc.computer}…`, onclick: () => removePc(pc) }, "Remove…")),
     h("div", { class: "small muted", style: { marginTop: "4px" } }, `Paired by ${pc.windowsUser} · last seen ${fmtRel(pc.lastSeenUtc)}` +
       (pc.addresses.length ? " · " + pc.addresses.join(", ") : "") + (pc.version ? " · companion " + pc.version : "")),
     pc.items.length ? h("ul", { class: "small", style: { margin: "6px 0 0" } }, pc.items.map(itemLine))

@@ -149,6 +149,7 @@ internal static class StaticAssets
         ("/core.js", "core.js", "text/javascript; charset=utf-8"),
         ("/pages.js", "pages.js", "text/javascript; charset=utf-8"),
         ("/more.js", "more.js", "text/javascript; charset=utf-8"),
+        ("/settings-index.js", "settings-index.js", "text/javascript; charset=utf-8"),
         ("/app.css", "app.css", "text/css; charset=utf-8"),
         ("/icon.png", "icon.png", "image/png"),
         ("/manifest.webmanifest", "manifest.webmanifest", "application/manifest+json"),

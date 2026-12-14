@@ -7,9 +7,95 @@
             <Setter Property="Width" Value="90" />
             <Setter Property="HorizontalAlignment" Value="Left" />
         </Style>
+        <!-- A card that is a section of the page (its CardTitle names it in the list beside the cards) -->
         <Style x:Key="SectionCard" TargetType="Border" BasedOn="{StaticResource Card}">
             <Setter Property="Margin" Value="0,0,0,14" />
             <Setter Property="Padding" Value="22,18,22,22" />
+        </Style>
+
+        <!-- The list beside the cards -->
+        <Style x:Key="SideListBox" TargetType="ListBox">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBox">
+                        <ScrollViewer Focusable="False" Padding="0" VerticalScrollBarVisibility="Auto">
+                            <ItemsPresenter />
+                        </ScrollViewer>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="IndexItem" TargetType="ListBoxItem">
+            <EventSetter Event="PreviewMouseLeftButtonUp" Handler="IndexItem_Click" />
+            <Setter Property="ToolTip" Value="{Binding Tip}" />
+            <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
+            <Setter Property="Padding" Value="12,8" />
+            <Setter Property="Margin" Value="0,1" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Grid>
+                            <Border x:Name="Bd" CornerRadius="6" Background="Transparent" BorderThickness="1" BorderBrush="Transparent"
+                                    Padding="{TemplateBinding Padding}">
+                                <ContentPresenter />
+                            </Border>
+                            <Border x:Name="Pill" Width="3" Height="16" CornerRadius="1.5" HorizontalAlignment="Left"
+                                    Background="{DynamicResource AccentFillColorDefaultBrush}" Visibility="Collapsed" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                <Setter TargetName="Pill" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource FocusStrokeColorOuterBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsResult}" Value="True">
+                    <Setter Property="Padding" Value="12,6" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- The little x in the search box -->
+        <Style x:Key="ClearButton" TargetType="Button">
+            <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="4">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
     </UserControl.Resources>
 
@@ -18,8 +104,12 @@
             <RowDefinition Height="Auto" />
             <RowDefinition />
         </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition x:Name="IndexColumn" Width="252" />
+            <ColumnDefinition />
+        </Grid.ColumnDefinitions>
 
-        <Border Padding="36,28,36,12">
+        <Border Grid.ColumnSpan="2" Padding="36,28,36,12">
             <DockPanel>
                 <Button DockPanel.Dock="Right" Command="{Binding SaveCommand}" Style="{DynamicResource AccentButtonStyle}" VerticalAlignment="Center">
                     <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource BtnIcon}" Text="&#xE74E;" /><TextBlock Text="Save settings" /></StackPanel>
@@ -31,8 +121,45 @@
             </DockPanel>
         </Border>
 
-        <ScrollViewer x:Name="PageScroller" Grid.Row="1" Style="{StaticResource PageScroll}">
-            <StackPanel Margin="36,4,36,36" MaxWidth="980" HorizontalAlignment="Left">
+        <!-- Beside the cards: a search box, and the page's sections (or the settings the search found) to go to -->
+        <DockPanel x:Name="IndexPanel" Grid.Row="1" Margin="36,4,20,24">
+            <Grid DockPanel.Dock="Top" Margin="0,0,0,10">
+                <TextBox x:Name="SearchBox" Height="34" VerticalContentAlignment="Center" Padding="32,0,30,0"
+                         TextChanged="SearchBox_TextChanged" PreviewKeyDown="SearchBox_PreviewKeyDown"
+                         AutomationProperties.Name="Find a setting"
+                         ToolTip="Type a word or two to find a setting (Ctrl+F). Enter goes to the first one found, the arrow keys go through them, and Esc clears the search." />
+                <TextBlock Text="&#xE721;" Style="{StaticResource IconText}" FontSize="14" Margin="11,0,0,0" HorizontalAlignment="Left"
+                           IsHitTestVisible="False" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                <TextBlock x:Name="SearchHint" Text="Find a setting" Margin="33,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                           Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                <Button x:Name="ClearSearch" Style="{StaticResource ClearButton}" HorizontalAlignment="Right" Width="26" Height="26" Margin="0,0,4,0"
+                        FontSize="10" Content="&#xE711;" Visibility="Collapsed" Click="ClearSearch_Click"
+                        ToolTip="Clear the search (Esc)" AutomationProperties.Name="Clear the search" />
+            </Grid>
+            <TextBlock x:Name="NoResults" DockPanel.Dock="Top" Style="{StaticResource Caption}" Margin="12,2,0,0" Visibility="Collapsed"
+                       Text="No setting has those words. Try fewer words, or others." />
+            <ListBox x:Name="Index" Style="{StaticResource SideListBox}" ItemContainerStyle="{StaticResource IndexItem}"
+                     SelectionChanged="Index_SelectionChanged" PreviewKeyDown="Index_PreviewKeyDown"
+                     AutomationProperties.Name="Settings sections">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel>
+                            <TextBlock Text="{Binding Title}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="40" />
+                            <TextBlock x:Name="Hint" Text="{Binding Hint}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis"
+                                       MaxHeight="33" Margin="0,1,0,0" />
+                        </StackPanel>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding Hint}" Value="{x:Null}">
+                                <Setter TargetName="Hint" Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
+
+        <ScrollViewer x:Name="PageScroller" Grid.Row="1" Grid.Column="1" Style="{StaticResource PageScroll}" ScrollChanged="PageScroller_ScrollChanged">
+            <StackPanel x:Name="Cards" Margin="0,4,36,36" MaxWidth="980" HorizontalAlignment="Left">
 
                 <!-- Appearance -->
                 <Border Style="{StaticResource SectionCard}">
@@ -56,7 +183,8 @@
                         <CheckBox IsChecked="{Binding Draft.Notifications.DesktopEnabled}" Margin="0,16,0,0" Content="Desktop notifications from the tray icon" />
                         <StackPanel Orientation="Horizontal" Margin="28,8,0,0" IsEnabled="{Binding Draft.Notifications.DesktopEnabled}">
                             <TextBlock Text="Minimum level" VerticalAlignment="Center" Margin="0,0,10,0" />
-                            <ComboBox ItemsSource="{Binding Levels}" SelectedItem="{Binding Draft.Notifications.DesktopMinLevel}" Width="130" />
+                            <ComboBox ItemsSource="{Binding Levels}" SelectedItem="{Binding Draft.Notifications.DesktopMinLevel}" Width="130"
+                                      AutomationProperties.Name="Minimum level for desktop notifications" />
                         </StackPanel>
 
                         <Border Style="{StaticResource Divider}" Margin="0,20,0,4" />
@@ -73,15 +201,17 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel>
                                     <TextBlock Text="Service" Style="{StaticResource FieldLabel}" />
-                                    <ComboBox ItemsSource="{Binding WebhookKinds}" SelectedItem="{Binding Draft.Notifications.Webhook.Kind}" Width="140" HorizontalAlignment="Left" />
+                                    <ComboBox ItemsSource="{Binding WebhookKinds}" SelectedItem="{Binding Draft.Notifications.Webhook.Kind}" Width="140" HorizontalAlignment="Left"
+                                              AutomationProperties.Name="Push service" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="1">
                                     <TextBlock Text="URL" Style="{StaticResource FieldLabel}" />
-                                    <TextBox Text="{Binding Draft.Notifications.Webhook.Url}" FontFamily="{StaticResource MonoFont}" />
+                                    <TextBox Text="{Binding Draft.Notifications.Webhook.Url}" FontFamily="{StaticResource MonoFont}" AutomationProperties.Name="Push URL" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="2" Margin="12,0,0,0">
                                     <TextBlock Text="Minimum level" Style="{StaticResource FieldLabel}" />
-                                    <ComboBox ItemsSource="{Binding Levels}" SelectedItem="{Binding Draft.Notifications.Webhook.MinLevel}" />
+                                    <ComboBox ItemsSource="{Binding Levels}" SelectedItem="{Binding Draft.Notifications.Webhook.MinLevel}"
+                                              AutomationProperties.Name="Minimum level for push notifications" />
                                 </StackPanel>
                             </Grid>
                             <Button Command="{Binding TestWebhookCommand}" HorizontalAlignment="Left" Margin="0,12,0,0">
@@ -150,7 +280,8 @@
                                 </StackPanel>
                                 <StackPanel Grid.Column="4">
                                     <TextBlock Text="Minimum level" Style="{StaticResource FieldLabel}" />
-                                    <ComboBox ItemsSource="{Binding Levels}" SelectedItem="{Binding Draft.Notifications.Email.MinLevel}" />
+                                    <ComboBox ItemsSource="{Binding Levels}" SelectedItem="{Binding Draft.Notifications.Email.MinLevel}"
+                                              AutomationProperties.Name="Minimum level for e-mail" />
                                 </StackPanel>
                             </Grid>
                             <Button Command="{Binding TestEmailCommand}" HorizontalAlignment="Left" Margin="0,12,0,0">
@@ -168,26 +299,28 @@
                         <CheckBox IsChecked="{Binding Draft.Monitor.Enabled}" Content="Run the health monitor" Margin="0,14,0,0" />
                         <Grid Margin="0,4,0,0" IsEnabled="{Binding Draft.Monitor.Enabled}">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="220" />
-                                <ColumnDefinition Width="220" />
-                                <ColumnDefinition Width="220" />
+                                <ColumnDefinition Width="260" />
                                 <ColumnDefinition />
                             </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
                             <StackPanel>
                                 <TextBlock Text="Check every (minutes)" Style="{StaticResource FieldLabel}" />
-                                <TextBox Text="{Binding Draft.Monitor.IntervalMinutes}" Style="{StaticResource Num}" />
+                                <TextBox Text="{Binding Draft.Monitor.IntervalMinutes}" Style="{StaticResource Num}" AutomationProperties.Name="Check every (minutes)" />
                             </StackPanel>
                             <StackPanel Grid.Column="1">
-                                <TextBlock Text="Disk temperature warning (°C)" Style="{StaticResource FieldLabel}" />
-                                <TextBox Text="{Binding Draft.Monitor.DiskTemperatureWarnC}" Style="{StaticResource Num}" />
-                            </StackPanel>
-                            <StackPanel Grid.Column="2">
-                                <TextBlock Text="Low free space warning (%)" Style="{StaticResource FieldLabel}" />
-                                <TextBox Text="{Binding Draft.Monitor.FreeSpaceWarnPercent}" Style="{StaticResource Num}" />
-                            </StackPanel>
-                            <StackPanel Grid.Column="3">
                                 <TextBlock Text="Repeat alerts every (hours)" Style="{StaticResource FieldLabel}" />
-                                <TextBox Text="{Binding Draft.Monitor.RemindAfterHours}" Style="{StaticResource Num}" />
+                                <TextBox Text="{Binding Draft.Monitor.RemindAfterHours}" Style="{StaticResource Num}" AutomationProperties.Name="Repeat alerts every (hours)" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="1">
+                                <TextBlock Text="Disk temperature warning (°C)" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding Draft.Monitor.DiskTemperatureWarnC}" Style="{StaticResource Num}" AutomationProperties.Name="Disk temperature warning (°C)" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="1" Grid.Column="1">
+                                <TextBlock Text="Low free space warning (%)" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding Draft.Monitor.FreeSpaceWarnPercent}" Style="{StaticResource Num}" AutomationProperties.Name="Low free space warning (%)" />
                             </StackPanel>
                         </Grid>
                         <Button Command="{Binding RunMonitorCommand}" HorizontalAlignment="Left" Margin="0,14,0,0">
@@ -295,15 +428,17 @@
                             <TextBlock Text="{Binding CompanionWarning}" TextWrapping="Wrap" />
                         </Border>
 
-                        <TextBlock Text="Back up other PCs into" Style="{StaticResource FieldLabel}" />
-                        <DockPanel>
-                            <Button DockPanel.Dock="Right" Command="{Binding BrowseCompanionRootCommand}" Content="Browse…" Margin="8,0,0,0" />
-                            <Button DockPanel.Dock="Right" Command="{Binding UseSuggestedRootCommand}" Margin="8,0,0,0"
-                                    Visibility="{Binding CanUseSuggestedRoot, Converter={StaticResource BoolVis}}">
-                                <TextBlock><Run Text="Use " /><Run Text="{Binding SuggestedCompanionRoot, Mode=OneWay}" /></TextBlock>
-                            </Button>
-                            <TextBox Text="{Binding CompanionRoot, UpdateSourceTrigger=PropertyChanged, Delay=400}" AutomationProperties.Name="Folder for backups of other PCs" />
-                        </DockPanel>
+                        <StackPanel>
+                            <TextBlock Text="Back up other PCs into" Style="{StaticResource FieldLabel}" />
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Command="{Binding BrowseCompanionRootCommand}" Content="Browse…" Margin="8,0,0,0" />
+                                <Button DockPanel.Dock="Right" Command="{Binding UseSuggestedRootCommand}" Margin="8,0,0,0"
+                                        Visibility="{Binding CanUseSuggestedRoot, Converter={StaticResource BoolVis}}">
+                                    <TextBlock><Run Text="Use " /><Run Text="{Binding SuggestedCompanionRoot, Mode=OneWay}" /></TextBlock>
+                                </Button>
+                                <TextBox Text="{Binding CompanionRoot, UpdateSourceTrigger=PropertyChanged, Delay=400}" AutomationProperties.Name="Folder for backups of other PCs" />
+                            </DockPanel>
+                        </StackPanel>
                         <TextBlock Style="{StaticResource FieldHelp}"
                                    Text="Each PC gets a folder inside it (for example ...\OFFICE-PC\Documents), with old versions kept like every other backup. Don't use a drive that another job mirrors to: that job would delete these backups." />
                         <TextBlock Text="{Binding CompanionRootError}" TextWrapping="Wrap" Margin="0,6,0,0" Foreground="{DynamicResource SystemFillColorCriticalBrush}"
