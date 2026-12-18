@@ -6,6 +6,7 @@ using ReadyDataBackup.Core.Companions;
 using ReadyDataBackup.Core.Engine;
 using ReadyDataBackup.Core.Models;
 using ReadyDataBackup.Core.Scheduling;
+using ReadyDataBackup.Core.Storage;
 using ReadyDataBackup.Core.Util;
 
 namespace ReadyDataBackup.Server;
@@ -198,6 +199,10 @@ internal static class CompanionApi
             serverName = Environment.MachineName,
             serverVersion = ctx.Version,
             serverAddresses = ServerAddresses(),
+            // Changes when the server moves to another PC (it isn't part of a move file).
+            serverInstance = PcMove.ServerInstance(ctx.Paths),
+            // Set on the old PC after a move: the companion checks that the new PC is the same server, then switches.
+            movedTo = PcMove.ReadMovedTo(ctx.Paths)?.Url,
             notReady = CompanionJobs.NotReadyReason(cfg),
             paused = pause == null ? null : $"Scheduled backups are paused on the server {pause.Describe()}.",
             items = CompanionJobs.JobsOf(cfg, pc.Id).Select(j =>

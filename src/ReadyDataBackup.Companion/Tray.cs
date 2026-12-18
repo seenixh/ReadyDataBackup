@@ -27,6 +27,7 @@ public sealed class Tray : IDisposable
         menu.Items.Add(_runAll);
         menu.Items.Add(new Forms.ToolStripMenuItem("Add a folder…", null, (_, _) => _shell.PickFolders(null)));
         menu.Items.Add(new Forms.ToolStripSeparator());
+        menu.Items.Add(new Forms.ToolStripMenuItem("Save logs…", null, (_, _) => _shell.SaveLogs(null)));
         menu.Items.Add(new Forms.ToolStripMenuItem("Exit", null, (_, _) => _shell.Exit()));
         menu.Opening += (_, _) => _runAll.Enabled = _shell.Model.HasItems && _shell.Model.Connected && _shell.Model.NotBusy;
 

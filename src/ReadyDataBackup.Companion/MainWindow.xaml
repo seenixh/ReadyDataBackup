@@ -88,6 +88,47 @@
                     </StackPanel>
                 </Border>
 
+                <!-- The backup server moved: let the new PC read the shared folders -->
+                <Border Margin="0,12,0,0" Padding="14,10" CornerRadius="8" Background="{DynamicResource SystemFillColorAttentionBackgroundBrush}"
+                        Visibility="{Binding SharingNeedsUpdate, Converter={StaticResource BoolVis}}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding SharingUpdateText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Style="{DynamicResource AccentButtonStyle}" Click="UpdateSharing_Click" IsEnabled="{Binding NotBusy}"
+                                Margin="12,0,0,0" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xEA18;" Style="{StaticResource BtnIcon}" />
+                                <TextBlock Text="Update sharing" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                </Border>
+
+                <!-- Can't reach the server: it may have moved to another PC -->
+                <Border Style="{StaticResource Card}" Margin="0,12,0,0" Visibility="{Binding ShowServerMoved, Converter={StaticResource BoolVis}}">
+                    <StackPanel>
+                        <TextBlock Text="Server moved?" Style="{StaticResource CardTitle}" />
+                        <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" TextWrapping="Wrap"
+                                   Text="If Ready Data Backup was moved to another PC with a move file, enter that PC's name. This PC makes sure it is the same backup server, then carries on with it. No pairing code is needed." />
+                        <Grid Margin="0,8,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="MovedServerBox" AutomationProperties.Name="New backup server" ToolTip="The new PC's name or address, e.g. newserver" />
+                            <Button Grid.Column="1" Click="ServerMoved_Click" IsEnabled="{Binding NotBusy}" Margin="12,0,0,0">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE8AB;" Style="{StaticResource BtnIcon}" />
+                                    <TextBlock Text="Use this server" />
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
                 <!-- New version on GitHub -->
                 <Border Margin="0,12,0,0" Padding="14,10" CornerRadius="8" Background="{DynamicResource SystemFillColorAttentionBackgroundBrush}"
                         Visibility="{Binding Updates.ShowBadge, Converter={StaticResource BoolVis}}">
@@ -231,6 +272,16 @@
                             <TextBlock TextWrapping="Wrap" FontSize="12"
                                        Text="This software has not been thoroughly tested. Use it at your own risk, and keep another copy of anything important." />
                         </Border>
+                        <DockPanel Margin="0,12,0,0">
+                            <Button DockPanel.Dock="Right" Click="SaveLogs_Click" Margin="12,0,0,0" VerticalAlignment="Center" AutomationProperties.Name="Save logs…">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE74E;" Style="{StaticResource BtnIcon}" />
+                                    <TextBlock Text="Save logs…" />
+                                </StackPanel>
+                            </Button>
+                            <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" VerticalAlignment="Center"
+                                       Text="To report a problem, save the log to a file and attach it. Names, user names, e-mail and IP addresses and home folders are masked in it." />
+                        </DockPanel>
                     </StackPanel>
                 </Border>
 

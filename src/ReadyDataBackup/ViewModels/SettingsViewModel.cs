@@ -49,6 +49,8 @@ public sealed partial class SettingsViewModel : PageViewModel
             AppServices.OpenPath(_s.Paths.ConfigBackupsDir);
         });
         InitCompanions();
+        InitMove();
+        InitLogs();
     }
 
     public override string Title => "Settings";

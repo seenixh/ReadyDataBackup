@@ -17,7 +17,7 @@ namespace ReadyDataBackup.Tests;
 /// Self-contained test runner (no test framework dependency). Scenario tests drive real robocopy against
 /// throw-away folders. Usage: ReadyDataBackup.Tests [workDir] [filter]
 /// </summary>
-public static class Program
+public static partial class Program
 {
     private static int _failures, _checks;
     private static string _work = "";
@@ -62,6 +62,12 @@ public static class Program
             ("Companion: network jobs, catch-up, destination rules", CompanionJobRules),
             ("Updates: GitHub release parsing and version checks", UpdateParsing),
             ("Updates: notes, remembered state and installer checks", UpdateStateAndNotes),
+            ("Move: file, passphrase and passwords", MoveFile),
+            ("Move: drives found by serial number", MoveDrives),
+            ("Move: setting up the new PC", MoveApply),
+            ("Move: telling the other PCs", MoveTellOtherPcs),
+            ("Logs: personal details are masked", LogMasking),
+            ("Logs: Save logs file", LogBundleFile),
         };
 
         foreach (var (name, body) in tests)

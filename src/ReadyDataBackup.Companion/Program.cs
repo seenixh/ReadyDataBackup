@@ -31,6 +31,13 @@ public static class Program
     public static int Main(string[] args)
     {
         var mode = args.Length > 0 ? args[0].ToLowerInvariant() : "";
+        if (mode != "--screenshots")
+        {
+            Log.Write($"Started{(mode.Length > 0 ? $" ({mode})" : "")}: " +
+                      ReadyDataBackup.Core.Util.SystemInfo.Describe(CompanionLogs.Program, typeof(Program).Assembly));
+            AppDomain.CurrentDomain.UnhandledException += (_, e) => Log.Write($"Unhandled ({mode}): {e.ExceptionObject}");
+            TaskScheduler.UnobservedTaskException += (_, e) => Log.Write($"Unobserved task error ({mode}): {e.Exception}");
+        }
         try
         {
             switch (mode)
@@ -75,7 +82,8 @@ public static class Program
         {
             Log.Write($"Unhandled ({mode}): {ex}");
             if (mode is not ("--apply" or "--tray"))
-                MessageBox.Show(ex.Message, "Ready Data Backup Companion", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show(ex.Message + "\n\nThis was written to the log. To report it, open Ready Data Backup Companion again and use About › Save logs…",
+                    "Ready Data Backup Companion", MessageBoxButton.OK, MessageBoxImage.Error);
             return 1;
         }
     }

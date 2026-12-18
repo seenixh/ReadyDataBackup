@@ -60,6 +60,15 @@ public partial class MainWindow : Window
     }
 
     private async void Repair_Click(object sender, RoutedEventArgs e) => await Model.RepairAsync();
+    private async void UpdateSharing_Click(object sender, RoutedEventArgs e) => await Model.UpdateSharingAsync();
+
+    private void SaveLogs_Click(object sender, RoutedEventArgs e) => _shell.SaveLogs(this);
+
+    private async void ServerMoved_Click(object sender, RoutedEventArgs e)
+    {
+        await Model.MoveToServerAsync(MovedServerBox.Text);
+        if (Model.Connected) MovedServerBox.Clear();
+    }
 
     private void SeeUpdate_Click(object sender, RoutedEventArgs e) => ShowUpdatesCard();
 

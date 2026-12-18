@@ -15,8 +15,9 @@ using ReadyDataBackup.Core.Util;
 namespace ReadyDataBackup.Server;
 
 /// <summary>
-/// Remote troubleshooting: the program's own diagnostic log (every process writes to it), log downloads and a
-/// one-click support bundle. Secrets (password hashes, SMTP password, certificates, sign-in sessions) are never included.
+/// Remote troubleshooting: the program's own diagnostic log (every process writes to it), log downloads and Save logs
+/// (<see cref="LogBundle"/>, the same file the desktop app saves). Personal details are masked in all of them, and
+/// secrets (password hashes, SMTP password, certificates, sign-in sessions) are never included.
 /// </summary>
 internal static partial class Diagnostics
 {
@@ -31,14 +32,17 @@ internal static partial class Diagnostics
         {
             var path = ResolveLog(ctx, file);
             if (path == null) return Api.Err(404, "No log file yet.");
-            var entries = EngineLog.ReadTail(path, Math.Clamp(max ?? 500, 10, 5000), level, q);
+            var entries = EngineLog.ReadTail(path, Math.Clamp(max ?? 500, 10, 5000), level, q)
+                .Select(e => e with { Message = PrivacyMask.Mask(e.Message) }).ToList();
             return Results.Ok(new { file = Path.GetFileName(path), size = new FileInfo(path).Length, entries });
         });
 
         api.MapGet("/diag/logs/{name}", (string name) =>
         {
             var path = ResolveLog(ctx, name) ?? throw new KeyNotFoundException("No such log file.");
-            return Api.Download(path, $"{Environment.MachineName}-{Path.GetFileName(path)}");
+            // Lines written before 1.3.0 weren't masked yet.
+            var text = PrivacyMask.Mask(EngineLog.ReadTailText(path, 64L * 1024 * 1024));
+            return Results.File(new UTF8Encoding(false).GetBytes(text), "text/plain; charset=utf-8", Path.GetFileName(path));
         });
 
         api.MapPost("/diag/debug", (EnabledRequest req, HttpContext h) =>
@@ -51,13 +55,37 @@ internal static partial class Diagnostics
 
         api.MapGet("/diag/bundle", async (HttpContext h, CancellationToken ct) =>
         {
-            EngineLog.Info($"Diagnostic bundle requested by {Api.Actor(h)}");
-            var tmp = Path.Combine(Path.GetTempPath(), $"rdb-diag-{Guid.NewGuid():N}.zip");
-            await WriteBundleAsync(ctx, tmp, ct);
+            EngineLog.Info($"Save logs from the web dashboard by {Api.Actor(h)}");
+            var tmp = Path.Combine(Path.GetTempPath(), $"rdb-logs-{Guid.NewGuid():N}.zip");
+            await LogBundle.WriteAsync(BundleOptions(ctx), tmp, ct);
             var fs = new FileStream(tmp, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 81920, FileOptions.DeleteOnClose);
-            return Results.Stream(fs, "application/zip", $"ReadyDataBackup-diagnostics-{Environment.MachineName}-{DateTime.Now:yyyyMMdd-HHmmss}.zip");
+            return Results.Stream(fs, "application/zip", LogBundle.SuggestedFileName);
         });
     }
+
+    private static LogBundleOptions BundleOptions(ServerContext ctx) => new()
+    {
+        Paths = ctx.Paths,
+        History = ctx.History,
+        SavedFrom = "the web dashboard",
+        Extra = async ct =>
+        {
+            var files = new List<(string, string)>();
+            var drives = await ctx.GetDrivesAsync(refresh: false, ct);
+            files.Add(("drives.json", Json.Serialize(Api.DisksDto(drives))));
+            var mon = await ctx.GetMonitorAsync(refresh: false, ct);
+            files.Add(("monitor.json", Json.Serialize(new { mon.CheckedUtc, mon.Findings })));
+            using var proc = Process.GetCurrentProcess();
+            files.Add(("web.json", Json.Serialize(new
+            {
+                ctx.Status,
+                serviceStartedUtc = ctx.StartedUtc,
+                memoryMB = Math.Round(proc.WorkingSet64 / 1048576.0, 1),
+                sessions = ctx.Sessions.List().Count,
+            })));
+            return files;
+        },
+    };
 
     /// <summary>Full path of a log file in the logs folder (newest when <paramref name="name"/> is empty), or null.</summary>
     private static string? ResolveLog(ServerContext ctx, string? name)
@@ -101,143 +129,5 @@ internal static partial class Diagnostics
             sessions = ctx.Sessions.List().Count,
             logFiles = logs,
         };
-    }
-
-    // ---- Support bundle ------------------------------------------------------------------------------
-
-    public static async Task WriteBundleAsync(ServerContext ctx, string zipPath, CancellationToken ct)
-    {
-        var p = ctx.Paths;
-        await using var file = new FileStream(zipPath, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None);
-        using (var zip = new ZipArchive(file, ZipArchiveMode.Create, leaveOpen: true))
-        {
-            void AddText(string name, string text)
-            {
-                var e = zip.CreateEntry(name, CompressionLevel.Optimal);
-                using var w = new StreamWriter(e.Open(), new UTF8Encoding(false));
-                w.Write(text);
-            }
-            void AddFileTail(string name, string path, long maxBytes)
-            {
-                try
-                {
-                    if (File.Exists(path)) AddText(name, EngineLog.ReadTailText(path, maxBytes));
-                }
-                catch (Exception ex) { AddText(name + ".error.txt", ex.Message); }
-            }
-            void Try(string name, Func<string> make)
-            {
-                try { AddText(name, make()); }
-                catch (Exception ex) { AddText(name + ".error.txt", ex.ToString()); }
-            }
-
-            Try("README.txt", () =>
-                "Ready Data Backup diagnostic bundle\r\n" +
-                $"Created {DateTime.Now:yyyy-MM-dd HH:mm:ss} on {Environment.MachineName}\r\n\r\n" +
-                "summary.json      program, service and machine information\r\n" +
-                "config.json       configuration with secrets removed\r\n" +
-                "logs\\            diagnostic logs of all Ready Data Backup processes (most recent 3 months, last 20 MB each)\r\n" +
-                "runs\\            the 40 most recent backup run records\r\n" +
-                "run-logs\\        robocopy logs of the 5 most recent runs (tail)\r\n" +
-                "state\\, status\\  job state, pause, alerts and live status files\r\n" +
-                "events.jsonl      recent notifications\r\n" +
-                "drives.json, monitor.json, tasks.json, environment.txt\r\n\r\n" +
-                "Not included: passwords, password hashes, certificates, sign-in sessions, your files.\r\n");
-
-            Try("summary.json", () => Json.Serialize(Info(ctx)));
-            Try("config.json", () => RedactedConfig(p));
-
-            if (Directory.Exists(p.LogsDir))
-                foreach (var f in new DirectoryInfo(p.LogsDir).GetFiles("*.log").OrderByDescending(f => f.LastWriteTimeUtc).Take(3))
-                    AddFileTail("logs/" + f.Name, f.FullName, 20L * 1024 * 1024);
-
-            foreach (var dir in new[] { p.StateDir, p.StatusDir })
-                if (Directory.Exists(dir))
-                    foreach (var f in Directory.GetFiles(dir, "*.json"))
-                        AddFileTail($"{Path.GetFileName(dir)}/{Path.GetFileName(f)}", f, 4L * 1024 * 1024);
-
-            AddFileTail("events.jsonl", p.EventsFile, 2L * 1024 * 1024);
-
-            var runs = ctx.History.LoadRecentRuns(40);
-            foreach (var r in runs) Try($"runs/{r.RunId}.json", () => Json.Serialize(r));
-            foreach (var r in runs.Take(5))
-            {
-                foreach (var (kind, path) in new[] { ("scan", r.ScanLogFile), ("copy", r.CopyLogFile) })
-                    if (path != null) AddFileTail($"run-logs/{r.RunId}-{kind}.log", path, 2L * 1024 * 1024);
-            }
-
-            try
-            {
-                var drives = await ctx.GetDrivesAsync(refresh: false, ct);
-                AddText("drives.json", Json.Serialize(Api.DisksDto(drives)));
-                var mon = await ctx.GetMonitorAsync(refresh: false, ct);
-                AddText("monitor.json", Json.Serialize(new { mon.CheckedUtc, mon.Findings }));
-            }
-            catch (Exception ex) { AddText("drives.error.txt", ex.ToString()); }
-
-            Try("tasks.json", () => Json.Serialize(new
-            {
-                tasks = TaskSchedulerService.ListOurTasks(),
-                oldRobocopyTasks = TaskSchedulerService.FindLegacyRobocopyTasks(),
-            }));
-            Try("environment.txt", () => EnvironmentText(ctx));
-        }
-    }
-
-    private static string RedactedConfig(AppPaths p)
-    {
-        if (!File.Exists(p.ConfigFile)) return "{}";
-        var node = JsonNode.Parse(File.ReadAllText(p.ConfigFile), documentOptions: new System.Text.Json.JsonDocumentOptions
-        {
-            CommentHandling = System.Text.Json.JsonCommentHandling.Skip,
-            AllowTrailingCommas = true,
-        });
-        static void Redact(JsonNode? n)
-        {
-            if (n is JsonObject o)
-            {
-                foreach (var key in o.Select(kv => kv.Key).ToList())
-                {
-                    var lower = key.ToLowerInvariant();
-                    if (lower.Contains("password") || lower.Contains("secret") || lower.Contains("token"))
-                        o[key] = o[key] == null ? null : "(removed)";
-                    else if (lower == "url" && o[key]?.GetValue<string>() is { Length: > 0 } url && Uri.TryCreate(url, UriKind.Absolute, out var u))
-                        o[key] = $"{u.Scheme}://{u.Host}/(rest removed)";
-                    else Redact(o[key]);
-                }
-            }
-            else if (n is JsonArray a)
-            {
-                foreach (var item in a) Redact(item);
-            }
-        }
-        Redact(node);
-        return node?.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }) ?? "{}";
-    }
-
-    private static string EnvironmentText(ServerContext ctx)
-    {
-        var sb = new StringBuilder();
-        sb.AppendLine($"Machine: {Environment.MachineName}");
-        sb.AppendLine($"OS: {RuntimeInformation.OSDescription} ({RuntimeInformation.OSArchitecture})");
-        sb.AppendLine($".NET: {RuntimeInformation.FrameworkDescription}");
-        sb.AppendLine($"Program: {ctx.ExePath} (version {ctx.Version})");
-        sb.AppendLine($"Account: {Elevation.CurrentUser} (elevated: {Elevation.IsElevated})");
-        sb.AppendLine($"Time: {DateTime.Now:yyyy-MM-dd HH:mm:ss zzz} ({TimeZoneInfo.Local.Id})");
-        sb.AppendLine($"System uptime: {TimeSpan.FromMilliseconds(Environment.TickCount64):d\\.hh\\:mm}");
-        sb.AppendLine($"Paused: {JobControl.ReadPause(ctx.Paths)?.Describe() ?? "no"}");
-        sb.AppendLine();
-        sb.AppendLine("Drives:");
-        foreach (var d in DriveInfo.GetDrives())
-        {
-            try
-            {
-                sb.AppendLine(d.IsReady
-                    ? $"  {d.Name,-4} {d.DriveType,-10} {d.DriveFormat,-6} {d.VolumeLabel,-20} {Format.Bytes(d.AvailableFreeSpace)} free of {Format.Bytes(d.TotalSize)}"
-                    : $"  {d.Name,-4} {d.DriveType,-10} (not ready)");
-            }
-            catch (Exception ex) { sb.AppendLine($"  {d.Name} error: {ex.Message}"); }
-        }
-        return sb.ToString();
     }
 }

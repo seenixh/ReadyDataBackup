@@ -25,10 +25,11 @@ More screenshots: [jobs](docs/screenshots/jobs.png) · [restore](docs/screenshot
 | **History** | Every run is kept with its statistics, errors and full robocopy logs, plus a list of every file added, changed or removed. |
 | **Import** | Converts your existing robocopy `.bat` files into jobs, including markers and exclusions. |
 | **Other PCs on the network** | Install the small *Ready Data Backup Companion* on another PC, right-click a folder, file or app there and choose **Back up with Ready Data Backup**. tserv copies it every day with the same versions, safety guard and checks as its own drives. A PC that is off at backup time is backed up as soon as it is on again. See [Backing up other PCs](#backing-up-other-pcs-companion). |
-| **Web dashboard** | Check health and logs, run, stop, preview, pause and edit jobs, restore files and download diagnostics from a browser on your phone or another PC. It is served by the *Ready Data Backup* Windows service over HTTPS, needs a password, and accepts only devices on your local network (or a VPN such as Tailscale). |
+| **Web dashboard** | Check health and logs, run, stop, preview, pause and edit jobs, restore files and save logs from a browser on your phone or another PC. It is served by the *Ready Data Backup* Windows service over HTTPS, needs a password, and accepts only devices on your local network (or a VPN such as Tailscale). |
 | **Pause** | Pause all scheduled backups for a few hours, until a set time or until you resume, for example while you swap or check a drive. Manual runs still work. |
-| **Diagnostics** | The program's own diagnostic log can be viewed, filtered and followed live from the web dashboard. *Debug logging* adds detail. **Download diagnostics** builds a zip with logs, recent runs, drive data and the configuration (passwords removed). |
-| **Export / import settings** | Saves every job and setting to a file, to keep a copy, move to a new server or undo a change. Passwords are never exported. A copy of the configuration is also kept automatically each day (the last 30). |
+| **Logs and problem reports** | Every part of the program writes what it does and any problems to a log; each start names the version and Windows. Personal details are masked as each line is written: names, user and account names, the PC's and other PCs' names, e-mail and IP addresses, and home folders (`C:\Users\<user>`). **Save logs…** (in the app, the web dashboard and the companion) puts the logs and what a report needs into one file and says where it went. The web dashboard can also show, filter and follow the log live. *Debug logging* adds detail. See [Reporting a problem](#reporting-a-problem). |
+| **Export / import settings** | Saves every job and setting to a file, to keep a copy or undo a change. Passwords are never exported. A copy of the configuration is also kept automatically each day (the last 30). |
+| **Move to a new PC** | A passphrase-protected move file takes the whole setup to a new server: the jobs and settings with their passwords, the web dashboard with its password and certificate, the paired PCs and the history. On the new PC each backup drive is found by its serial number, whatever letter it has there. See [Moving to a new PC](#moving-to-a-new-pc). |
 | **Themes** | Light, grey, medium grey, dark grey and dark, or match Windows, in both the desktop app and the web dashboard. |
 | **Updates** | The app and the companion check GitHub for a new version (a minute after they start and about once a day; it can be turned off) and show what's new. **Download and install** installs it when you click; the app opens again afterwards and says how it went. See [Updates](#updates). |
 
@@ -56,7 +57,7 @@ You need Windows 10 or 11 x64. .NET does not need to be installed: the installer
    powershell -ExecutionPolicy Bypass -File tools\publish.ps1
    ```
 
-   This creates `dist\ReadyDataBackup-Setup-1.2.1.exe`, plus `dist\ReadyDataBackupCompanion-Setup-1.2.1.exe`, the companion's own small installer (see [Backing up other PCs](#backing-up-other-pcs-companion)).
+   This creates `dist\ReadyDataBackup-Setup-1.3.0.exe`, plus `dist\ReadyDataBackupCompanion-Setup-1.3.0.exe`, the companion's own small installer (see [Backing up other PCs](#backing-up-other-pcs-companion)).
 
 2. **Copy it to tserv**, for example through one of the shares, and run it there. It asks for administrator rights, because backups run as SYSTEM and the web dashboard is a Windows service.
 
@@ -69,8 +70,8 @@ Setup installs to `C:\Program Files\Ready Data Backup`, adds a Start menu shortc
 **Unattended install.** The installer also runs without any window, for example from a script or a remote session:
 
 ```powershell
-ReadyDataBackup-Setup-1.2.1.exe /VERYSILENT /ROLE=server      # the backup server
-ReadyDataBackup-Setup-1.2.1.exe /VERYSILENT /ROLE=companion   # another PC
+ReadyDataBackup-Setup-1.3.0.exe /VERYSILENT /ROLE=server      # the backup server
+ReadyDataBackup-Setup-1.3.0.exe /VERYSILENT /ROLE=companion   # another PC
 ```
 
 - For a new server, set the `READYDATABACKUP_WEB_PASSWORD` environment variable to the web dashboard's password (at least 8 characters) first, and add `/WEBPORT=<port>` for a port other than 8740. Without the variable, the web dashboard stays off until you turn it on in the app.
@@ -114,7 +115,7 @@ ReadyDataBackup-Setup-1.2.1.exe /VERYSILENT /ROLE=companion   # another PC
 - **Getting back an old or deleted file**: open **Restore**, pick the job and a snapshot (or search all of them), tick the files and choose **Restore to original location** or **Restore to folder…**. By default an existing file is never overwritten; both copies are kept.
 - **Current files** are simply on the backup drive and can be copied straight from G: or H:.
 - **Pausing backups** (*Pause backups* on the dashboard, in the app or the web dashboard): scheduled runs are skipped until the pause ends or you click *Resume*. The dashboard, the tray icon and the health monitor all show that backups are paused, so it can't be forgotten.
-- **Something looks wrong**: on the web dashboard open **Diagnostics**. Filter the log by level or text, or follow it live. Turn on *Debug logging* while you reproduce the problem, then click **Download diagnostics** and send the zip to whoever is helping. Turn debug logging off again afterwards.
+- **Something looks wrong**: see [Reporting a problem](#reporting-a-problem). On the web dashboard, **Diagnostics** shows the log, filtered by level or text, or followed live.
 - **Themes**: the desktop app's theme is under *Settings › Appearance*. The web dashboard has its own picker (the ◐ button in the top bar, or *Settings › Appearance*), remembered per browser.
 - **Finding a setting**, in the desktop app and the web dashboard: the list beside the Settings cards follows the page as it scrolls, and a click goes to that card. **Find a setting** (Ctrl+F) finds a setting by its name, its help text or its choices, the best match first. Enter or a click goes to it and lights it up for a moment, the arrow keys move through what was found, and Esc clears the search. In a narrow window the list and the search box make way for the cards.
 
@@ -130,7 +131,7 @@ Folders on the other PCs in the house can be backed up to tserv too. Each PC get
 - **Daily time for new items**: pick a time the PCs are usually on (12:30 by default). You can change each job's schedule later like any other job.
 - **Web access must be on** (*Settings › Web access*). The companion talks to the *Ready Data Backup* service.
 
-**2. Install the companion** on the other PC: run `ReadyDataBackup-Setup-1.2.1.exe` there and choose **Another PC that the server backs up** (it needs administrator rights). `ReadyDataBackupCompanion-Setup-1.2.1.exe` from the same release installs just the companion and is a much smaller download (about 2 MB). If the PC doesn't have Microsoft's .NET 10 Desktop Runtime, Setup downloads and installs it (about 60 MB).
+**2. Install the companion** on the other PC: run `ReadyDataBackup-Setup-1.3.0.exe` there and choose **Another PC that the server backs up** (it needs administrator rights). `ReadyDataBackupCompanion-Setup-1.3.0.exe` from the same release installs just the companion and is a much smaller download (about 2 MB). If the PC doesn't have Microsoft's .NET 10 Desktop Runtime, Setup downloads and installs it (about 60 MB).
 
 **3. Pair it.**
 - On tserv, click **Pair a PC…** in *Settings › Companion PCs*. A code such as `K7QM-2XPA` appears. It works once, for 15 minutes.
@@ -164,6 +165,37 @@ Folders on the other PCs in the house can be backed up to tserv too. Each PC get
 - **Removing a PC**: *Settings › Companion PCs › Remove* on tserv. You choose whether its jobs are deleted too; the backed-up files stay on the drive either way.
 - **Uninstalling the companion** (*Settings › Apps* on that PC) removes its shares, the `RDBBackup` account and the firewall rule, and removes its jobs on tserv. The backups already made stay on tserv.
 
+## Moving to a new PC
+
+When tserv is replaced, *Settings › Move to a new PC* takes its whole setup along, so the new PC carries on where the old one stopped.
+
+**On the old PC**
+1. First update the companions on the other PCs to 1.3.0 or later (each one's *Updates and source code* card), so they can follow the server.
+2. Click **Make move file…**. It shows what goes in the file and which drives the backups use. Choose a passphrase (at least 8 characters) and where to save the `.rdbmove` file. Scheduled backups on the old PC are paused, so the two PCs never both write to the drives (you can untick that).
+3. Copy the file to the new PC, for example on a USB stick.
+
+**On the new PC**
+1. Install Ready Data Backup and choose *The backup server*.
+2. Move the backup drives over and connect them.
+3. Open the app as administrator, then *Settings › Move to a new PC › **Open move file…***, and enter the passphrase.
+4. Check the drives. Each one is found by its serial number, whatever letter it has now. A drive that isn't connected keeps its old letter, or you can choose another; **Look again** looks for drives connected since.
+5. Click **Move here**. The jobs get the new drive letters and the scheduled tasks are installed. What was set up on the new PC before is kept with the automatic copies of the configuration.
+
+**What the move file holds**: the backup jobs and all settings, the e-mail and network passwords, web access with its password and certificate authority (browsers and phones that trust it go on trusting the new PC), the paired PCs, the history of runs, the jobs' last-backup state and recent notifications. It is encrypted with the passphrase (AES-256-GCM, with a key made from the passphrase by 600,000 rounds of PBKDF2), so the file is useless without it; keep the passphrase with the file. The backed-up files themselves stay on the backup drives.
+
+**The other PCs (companions)**
+- If the new PC has the **same name** (tserv), they find it by themselves once the old one is off. Each then shows **Update sharing** once, and asks for administrator approval so its firewall lets the new PC in.
+- If it has **another name**, enter that name on the old PC under *Settings › Move to a new PC › Tell the other PCs*, and leave the old PC on until they have checked in. Each first makes sure the new PC is the same backup server (the same certificate, and it knows the PC), then switches. Or, on each PC, type the new name in the companion's **Server moved?** box, which shows when it can't reach the server.
+- Companions older than 1.3.0 can't follow a server to another name. With the same name, **Repair sharing** lets the new PC in. Otherwise disconnect them and pair them again.
+
+## Reporting a problem
+
+1. Turn on *Debug logging* (*Settings › Logs and problem reports*, then **Save settings**) and make the problem happen again.
+2. Click **Save logs…** and choose where to save the file. The app says where it went and offers to show it in File Explorer. On the web dashboard, **Save logs** on the *Diagnostics* page downloads it. On another PC, the companion's **Save logs…** is under *About* and in its tray menu.
+3. Attach the file to your report ([Report a problem or suggest an idea](https://github.com/seenixh/ReadyDataBackup/issues)), then turn debug logging off again.
+
+The app's file is a zip. It holds a summary (version, Windows, recent problems), the logs, the settings without passwords, the 40 newest backup runs and robocopy's summary and errors for the newest ones. The companion's file is a text file. Personal details are masked in both: names, user and account names, the names of this PC and the other PCs, e-mail and IP addresses, and home folders are replaced by tags such as `<user>` or `<pc-1a2b>`. The same name always gets the same tag, so the logs still show which lines are about the same PC. The details of backup runs leave out the names of backed-up files. There are no passwords, password hashes, certificates or backed-up files in either.
+
 ## Where things are
 
 | | |
@@ -172,7 +204,7 @@ Folders on the other PCs in the house can be backed up to tserv too. Each PC get
 | Settings, history, logs | `C:\ProgramData\ReadyDataBackup\`. It is readable only by Administrators and SYSTEM. The e-mail password is encrypted with Windows DPAPI. |
 | Run history | `C:\ProgramData\ReadyDataBackup\runs\yyyyMM\` holds a JSON summary, the robocopy logs and a changes list for each run. |
 | Previous versions | `<backup root>\.readydatabackup\versions\<date_time>\`. The folder is hidden, and robocopy is told never to touch it. |
-| Diagnostic log | `C:\ProgramData\ReadyDataBackup\logs\engine-yyyy-MM.log`, shared by the app, the scheduled runs and the service. |
+| Diagnostic log | `C:\ProgramData\ReadyDataBackup\logs\engine-yyyy-MM.log`, shared by the app, the scheduled runs and the service. Personal details are masked as it is written. |
 | Configuration copies | `C:\ProgramData\ReadyDataBackup\config-backups\`: one copy per day, plus one before every import. Import one of them to undo a change. |
 | Web dashboard certificate | `C:\ProgramData\ReadyDataBackup\web\`. `ca.cer` is the certificate to install on your devices. The other files are private keys, readable only by Administrators and SYSTEM. |
 | Service | *Ready Data Backup* (`ReadyDataBackup`) in Services. It runs as LocalSystem, starts automatically, and restarts itself if it crashes. Backups don't depend on it. |
@@ -239,7 +271,8 @@ dotnet run --project tests\ReadyDataBackup.Tests -- <scratch-folder>   # engine 
 ```
 
 Layout:
-- `src/ReadyDataBackup.Core` is the engine: robocopy wrapper and log parser, versioning, safety guard, verifier, scheduler, monitor, notifications, and settings export/import.
+- `src/ReadyDataBackup.Core` is the engine: robocopy wrapper and log parser, versioning, safety guard, verifier, scheduler, monitor, notifications, settings export/import and the move file (`Storage/PcMove.cs`).
+- `src/ReadyDataBackup.Core/Util/PrivacyMask.cs` masks personal details in logs; the companion compiles it in too. `Storage/LogBundle.cs` is the app's and the web dashboard's **Save logs**.
 - `src/ReadyDataBackup.Server` is the Windows service and web dashboard: ASP.NET Core minimal API, sign-in and sessions, certificates, and the browser app in `wwwroot` (plain JavaScript, embedded in the exe).
 - `src/ReadyDataBackup` is the WPF app plus the headless modes.
 - `src/ReadyDataBackup.Companion` is the companion for the other PCs: window, tray icon, the File Explorer entry's handling, and the elevated step that creates the account, shares and firewall rule.
@@ -255,7 +288,7 @@ Requires the .NET 10 SDK, and Inno Setup 6 to build the installers. The companio
 **Publishing a new version:** raise `<Version>` in `Directory.Build.props`, commit (the build stamps the commit into the version), run `tools\publish.ps1`, then create a GitHub release tagged `v<version>` with the two installers and their `.sha256` files from `dist`:
 
 ```powershell
-gh release create v1.2.1 dist\ReadyDataBackup-Setup-1.2.1.exe dist\ReadyDataBackup-Setup-1.2.1.exe.sha256 dist\ReadyDataBackupCompanion-Setup-1.2.1.exe dist\ReadyDataBackupCompanion-Setup-1.2.1.exe.sha256 --title "Ready Data Backup 1.2.1" --notes-file notes.md
+gh release create v1.3.0 dist\ReadyDataBackup-Setup-1.3.0.exe dist\ReadyDataBackup-Setup-1.3.0.exe.sha256 dist\ReadyDataBackupCompanion-Setup-1.3.0.exe dist\ReadyDataBackupCompanion-Setup-1.3.0.exe.sha256 --title "Ready Data Backup 1.3.0" --notes-file notes.md
 ```
 
 The installed apps find it on their next check. Keep publishing both installers under these names: apps before 1.1 look for them (the app for `ReadyDataBackup-Setup-`, which it runs with `/SILENT /RELAUNCH=1`; the companion for `ReadyDataBackupCompanion-Setup-`).

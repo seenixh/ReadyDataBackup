@@ -7,11 +7,16 @@ namespace ReadyDataBackup.Core.Util;
 /// Append-only diagnostic log shared by every Ready Data Backup process (desktop app, background service,
 /// backup runs, health monitor). One file per month in the logs folder; each line names the process and its role:
 ///   2026-12-02 10:53:00.123 [  4312 service] INFO  Web dashboard listening on https://*:8740
+/// Personal details are masked as each line is written (<see cref="PrivacyMask"/>), and each process starts with a
+/// line naming the version and Windows.
 /// </summary>
 public static partial class EngineLog
 {
     private static string? _dir;
     private static string _role = "app";
+    private static string? _root;
+    private static long _nextLearn;
+    [ThreadStatic] private static bool _learning;
     private static readonly object Gate = new();
 
     /// <summary>Verbose logging (robocopy command lines, web requests, scheduler calls). Settings › General › Debug logging.</summary>
@@ -22,6 +27,23 @@ public static partial class EngineLog
         _dir = logsDir;
         _role = role;
         try { Directory.CreateDirectory(logsDir); } catch { /* ignore */ }
+        try { _root = Path.GetDirectoryName(Path.GetFullPath(logsDir)); } catch { _root = null; }
+        LearnNames();
+        Info("Started: " + SystemInfo.Describe("Ready Data Backup"));
+    }
+
+    /// <summary>Reads the names of paired PCs and accounts again, so new ones are masked too (every few minutes on its own).</summary>
+    public static void LearnNames()
+    {
+        if (_root == null || _learning) return;
+        _learning = true;
+        try
+        {
+            Interlocked.Exchange(ref _nextLearn, Environment.TickCount64 + 5 * 60_000);
+            LogNames.Learn(_root);
+        }
+        catch { /* never fails logging */ }
+        finally { _learning = false; }
     }
 
     public static string? LogsDirectory => _dir;
@@ -42,7 +64,11 @@ public static partial class EngineLog
     {
         var file = CurrentFile;
         if (file == null) return;
-        var line = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} [{Environment.ProcessId,6} {_role}] {level} {message}{Environment.NewLine}";
+        if (Environment.TickCount64 >= Interlocked.Read(ref _nextLearn)) LearnNames();
+        string masked;
+        try { masked = PrivacyMask.Mask(message); }
+        catch { masked = "(a message that could not be checked for personal details was left out)"; }
+        var line = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} [{Environment.ProcessId,6} {_role}] {level} {masked}{Environment.NewLine}";
         lock (Gate)
         {
             for (var attempt = 0; attempt < 5; attempt++)

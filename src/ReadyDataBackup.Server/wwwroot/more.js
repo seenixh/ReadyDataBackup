@@ -250,8 +250,8 @@ RDB.pages.diagnostics = {
 
     const w = info.web || {};
     fill(main, 
-      h("div", { class: "page-head" }, h("div", { class: "grow" }, h("h1", null, "Diagnostics"), h("div", { class: "muted small" }, "Check what the program itself is doing, and collect logs if something is wrong.")),
-        h("button", { type: "button", class: "primary", onclick: () => { download("/diag/bundle"); toast("Preparing the diagnostic bundle…", "info"); } }, "⬇ Download diagnostic bundle")),
+      h("div", { class: "page-head" }, h("div", { class: "grow" }, h("h1", null, "Diagnostics"), h("div", { class: "muted small" }, "Check what the program itself is doing. Save logs puts the logs in one file to send with a problem report; names, user names, e-mail and IP addresses and home folders are masked in it.")),
+        h("button", { type: "button", class: "primary", onclick: () => { download("/diag/bundle"); toast("Preparing the logs… Your browser saves the file in its downloads folder.", "info"); } }, "⬇ Save logs")),
       h("div", { class: "grid two" },
         h("div", { class: "card" }, h("h2", null, "Program"), h("div", { class: "kv small" },
           [["Version", info.version], ["Computer", info.machine], ["Windows", info.os], ["Runtime", info.runtime],

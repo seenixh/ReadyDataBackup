@@ -65,6 +65,8 @@ public sealed partial class CompanionModel : INotifyPropertyChanged
     private bool _messageIsError;
     private bool _refreshing;
     private DateTime _nextRefresh = DateTime.MinValue;
+    private DateTime _nextMoveAttempt = DateTime.MinValue;
+    private string? _announcedInstance;
 
     public CompanionModel(bool demo = false)
     {
@@ -114,6 +116,13 @@ public sealed partial class CompanionModel : INotifyPropertyChanged
         : $"Connected to {ServerName}";
     public string ConnectionDetail => _connectionError ?? (IsPaired ? $"{ServerUrl} · this PC is {Environment.MachineName}" : "");
     public string ConnectionHealth => !IsPaired ? "Neutral" : _connectionError != null ? "Warning" : "Good";
+    /// <summary>The backup server moved to another PC, which may not read this PC's folders until sharing is updated.</summary>
+    public bool SharingNeedsUpdate => _pairing?.SharingNeedsUpdate == true && Items.Count > 0;
+    public string SharingUpdateText =>
+        $"The backup server is now on {ServerName}. Click Update sharing so that {ServerName} may read the folders this PC shares for backup. Windows asks for administrator approval once.";
+    /// <summary>The server can't be reached: it may have moved to another PC.</summary>
+    public bool ShowServerMoved => IsPaired && _connectionError != null;
+
     /// <summary>A problem on the server side (no backup folder set, backups paused).</summary>
     public string? ServerNotice => _cache.Status?.NotReady ?? _cache.Status?.Paused;
     public string DestinationText => Items.FirstOrDefault()?.Status.DestinationPath is { Length: > 0 } d
@@ -147,7 +156,8 @@ public sealed partial class CompanionModel : INotifyPropertyChanged
     {
         foreach (var n in new[] { nameof(IsPaired), nameof(NotPaired), nameof(ServerName), nameof(ServerUrl), nameof(HasItems), nameof(NoItems),
                      nameof(Connected), nameof(ConnectionText), nameof(ConnectionDetail), nameof(ConnectionHealth), nameof(ServerNotice),
-                     nameof(DestinationText), nameof(OverallHealth), nameof(TrayText) })
+                     nameof(DestinationText), nameof(OverallHealth), nameof(TrayText), nameof(SharingNeedsUpdate), nameof(SharingUpdateText),
+                     nameof(ShowServerMoved) })
             Changed(n);
         StatusChanged?.Invoke();
     }
@@ -176,6 +186,7 @@ public sealed partial class CompanionModel : INotifyPropertyChanged
         {
             using var client = ServerClient.For(_pairing);
             var status = await client.HeartbeatAsync();
+            if (await FollowMoveAsync(status) is { } moved) status = moved;
             _cache = new CachedStatus { LastContactUtc = DateTime.UtcNow, Status = status };
             _cache.Save();
             _connectionError = null;
@@ -184,6 +195,7 @@ public sealed partial class CompanionModel : INotifyPropertyChanged
                 _pairing.ServerName = status.ServerName;
                 try { _pairing.Save(); } catch { /* read-only for this user */ }
             }
+            NoteServerInstance(status);
         }
         catch (ServerException ex) when (ex.NotPaired)
         {
@@ -220,6 +232,128 @@ public sealed partial class CompanionModel : INotifyPropertyChanged
             var was = before.FirstOrDefault(b => b.JobId == item.JobId);
             if (was.JobId != null && was.Health != "Error") ProblemAppeared?.Invoke($"{item.Name} was not backed up", item.Status.LastSummary ?? item.StatusText);
         }
+    }
+
+    // ---- The backup server moved to another PC ----
+
+    /// <summary>The old server says where it moved: switch once the new PC is set up and is shown to be the same server.</summary>
+    private async Task<ServerStatus?> FollowMoveAsync(ServerStatus status)
+    {
+        if (string.IsNullOrWhiteSpace(status.MovedTo) || _pairing == null || DateTime.UtcNow < _nextMoveAttempt) return null;
+        string url;
+        try { url = ServerClient.NormalizeUrl(status.MovedTo); }
+        catch (ArgumentException) { return null; }
+        if (string.Equals(url, _pairing.ServerUrl, StringComparison.OrdinalIgnoreCase)) return null;
+        _nextMoveAttempt = DateTime.UtcNow.AddMinutes(2);
+        try
+        {
+            var moved = await SwitchServerAsync(url);
+            if (SharingNeedsUpdate)
+                ProblemAppeared?.Invoke($"The backup server moved to {moved.ServerName}",
+                    "Open Ready Data Backup Companion and click Update sharing, so the new PC may read this PC's folders.");
+            return moved;
+        }
+        catch (Exception ex)
+        {
+            Log.Write($"{ServerName} says it moved to {url}; not switching yet: {ex.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Uses <paramref name="url"/> from now on, if it is the same backup server: it must present the certificate authority
+    /// this PC pinned when pairing (only a move file carries its key) and accept this PC's sign-in.
+    /// </summary>
+    private async Task<ServerStatus> SwitchServerAsync(string url)
+    {
+        var pairing = _pairing ?? throw new InvalidOperationException("Connect to the backup server first.");
+        var ca = await ServerClient.FetchCertificateAuthorityAsync(url);
+        if (!SameCertificate(ca, pairing.CaCertificate))
+            throw new InvalidOperationException($"{url} is a different backup server: its certificate authority isn't the one this PC trusts. " +
+                                                "If Ready Data Backup was installed there afresh, disconnect and connect again with a pairing code.");
+        var token = Secret.Unprotect(pairing.ProtectedToken) ?? throw new InvalidOperationException("The pairing can't be read on this PC. Connect again with a new code.");
+        ServerStatus status;
+        using (var client = new ServerClient(url, pairing.CaCertificate, token))
+        {
+            try { status = await client.HeartbeatAsync(); }
+            catch (ServerException ex) when (ex.NotPaired)
+            {
+                throw new InvalidOperationException($"{url} doesn't know this PC yet. Set it up from the move file first (Settings › Move to a new PC there), then try again.");
+            }
+        }
+        var old = pairing.ServerUrl;
+        pairing.ServerUrl = url;
+        if (status.ServerName.Length > 0) pairing.ServerName = status.ServerName;
+        // Another PC, so the firewall rule must let it in.
+        if (status.Items.Count > 0) pairing.SharingNeedsUpdate = true;
+        if (!string.IsNullOrEmpty(status.ServerInstance))
+        {
+            pairing.ServerInstance = status.ServerInstance;
+            _announcedInstance = status.ServerInstance;
+        }
+        try { pairing.Save(); }
+        catch (Exception ex) { Log.Write("Could not save the new server address: " + ex.Message); }
+        Log.Write($"The backup server moved: {old} → {url} ({status.ServerName})");
+        return status;
+    }
+
+    private static bool SameCertificate(string? a, string? b)
+    {
+        if (a == null || b == null) return a == null && b == null;
+        try { return Convert.FromBase64String(a).AsSpan().SequenceEqual(Convert.FromBase64String(b)); }
+        catch (FormatException) { return false; }
+    }
+
+    /// <summary>A new server installation behind the same pairing means the server moved: the firewall rule must let the new PC in.</summary>
+    private void NoteServerInstance(ServerStatus status)
+    {
+        if (_pairing == null || string.IsNullOrEmpty(status.ServerInstance) || status.ServerInstance == _pairing.ServerInstance) return;
+        var moved = _pairing.ServerInstance != null;
+        _pairing.ServerInstance = status.ServerInstance;
+        if (moved && status.Items.Count > 0) _pairing.SharingNeedsUpdate = true;
+        try { _pairing.Save(); } catch (Exception ex) { Log.Write("Could not save the pairing: " + ex.Message); }
+        if (!moved || _announcedInstance == status.ServerInstance) return;
+        _announcedInstance = status.ServerInstance;
+        Log.Write($"The backup server is now on another PC ({status.ServerName})");
+        if (status.Items.Count > 0)
+            ProblemAppeared?.Invoke($"The backup server moved to {status.ServerName}",
+                "Open Ready Data Backup Companion and click Update sharing, so the new PC may read this PC's folders.");
+    }
+
+    /// <summary>Lets the moved server read the shared folders (firewall rule and shares, one administrator prompt).</summary>
+    public async Task UpdateSharingAsync()
+    {
+        await RunBusy(async () =>
+        {
+            var addresses = await PrepareAsync();
+            var result = await ElevatedHelper.RunAsync(new ApplyRequest { Action = "repair", ServerAddresses = addresses });
+            if (result.Ok && Pairing.Load() is { } p)
+            {
+                p.SharingNeedsUpdate = false;
+                try { p.Save(); } catch (Exception ex) { Log.Write("Could not save the pairing: " + ex.Message); }
+            }
+            await RefreshAsync();
+            return Describe(result);
+        });
+    }
+
+    /// <summary>"Server moved?": carry on with the backup server at its new address, without a new pairing code.</summary>
+    public async Task MoveToServerAsync(string server)
+    {
+        await RunBusy(async () =>
+        {
+            var url = ServerClient.NormalizeUrl(server);
+            var status = await SwitchServerAsync(url);
+            _cache = new CachedStatus { LastContactUtc = DateTime.UtcNow, Status = status };
+            _cache.Save();
+            _connectionError = null;
+            NoteServerInstance(status);
+            RebuildItems();
+            ChangedAll();
+            return SharingNeedsUpdate
+                ? $"Connected to {status.ServerName}. Now click Update sharing, so that it may read this PC's folders."
+                : $"Connected to {status.ServerName}.";
+        });
     }
 
     // ---- Actions ----

@@ -48,7 +48,13 @@ internal sealed class WebSupervisor(ServerContext ctx) : BackgroundService
                 if (hasPassword) _warnedNoPassword = false;
 
                 var certStale = false;
-                if (_app != null && _cert != null && want.Https && DateTime.UtcNow >= _nextCertCheckUtc)
+                // A move from another PC brings that PC's certificate authority and removes this PC's own certificate.
+                if (_app != null && _cert != null && want.Https && !File.Exists(ctx.Paths.CertificateFile))
+                {
+                    EngineLog.Info("Restarting the web dashboard with a new certificate (the certificate authority was replaced)");
+                    certStale = true;
+                }
+                else if (_app != null && _cert != null && want.Https && DateTime.UtcNow >= _nextCertCheckUtc)
                 {
                     _nextCertCheckUtc = DateTime.UtcNow.AddMinutes(10);
                     var why = CertificateManager.RenewalReason(_cert);

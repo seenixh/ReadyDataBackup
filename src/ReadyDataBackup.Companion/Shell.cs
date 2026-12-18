@@ -122,6 +122,33 @@ public sealed class Shell
         if (owner != null ? dlg.ShowDialog(owner) == true : dlg.ShowDialog() == true) OpenAdd(dlg.FileNames);
     }
 
+    /// <summary>Save logs…: one text file for a problem report, then says where it is.</summary>
+    public void SaveLogs(Window? owner)
+    {
+        var dlg = new Microsoft.Win32.SaveFileDialog
+        {
+            FileName = CompanionLogs.SuggestedFileName,
+            Filter = "Text file (*.txt)|*.txt",
+            Title = "Save logs",
+            InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+        };
+        if ((owner != null ? dlg.ShowDialog(owner) : dlg.ShowDialog()) != true) return;
+        try
+        {
+            CompanionLogs.Save(dlg.FileName, Model);
+            var show = MessageBox.Show($"The logs were saved to:\n\n{dlg.FileName}\n\nPersonal details (names, user names, e-mail and IP addresses, home folders) are masked, " +
+                                       "and there are no passwords or backed-up files in it. Attach it to your problem report.\n\nShow the file in File Explorer?",
+                CompanionLogs.Program, MessageBoxButton.YesNo, MessageBoxImage.Information);
+            if (show == MessageBoxResult.Yes)
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe") { ArgumentList = { "/select," + dlg.FileName }, UseShellExecute = false })?.Dispose();
+        }
+        catch (Exception ex)
+        {
+            Log.Write("Save logs failed: " + ex.Message);
+            MessageBox.Show("The logs could not be saved: " + ex.Message, CompanionLogs.Program, MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
     public void Exit()
     {
         Exiting = true;

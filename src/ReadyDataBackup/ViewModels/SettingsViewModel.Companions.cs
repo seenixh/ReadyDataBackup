@@ -117,6 +117,7 @@ public sealed partial class SettingsViewModel
 
     private void RefreshCompanions()
     {
+        RefreshMoveState();
         OnPropertiesChanged(nameof(CompanionRoot), nameof(SuggestedCompanionRoot), nameof(CompanionServerAddress));
         CheckCompanionRoot();
 

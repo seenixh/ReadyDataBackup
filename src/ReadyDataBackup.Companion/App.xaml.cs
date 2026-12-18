@@ -7,6 +7,16 @@ namespace ReadyDataBackup.Companion;
 
 public partial class App : Application
 {
+    public App()
+    {
+        DispatcherUnhandledException += (_, e) =>
+        {
+            Log.Write("Unhandled UI error: " + e.Exception);
+            MessageBox.Show(e.Exception.Message + "\n\nThis was written to the log. To report it, use About › Save logs…",
+                "Ready Data Backup Companion", MessageBoxButton.OK, MessageBoxImage.Error);
+            e.Handled = true;
+        };
+    }
 }
 
 public sealed class InvertBoolToVisibility : IValueConverter

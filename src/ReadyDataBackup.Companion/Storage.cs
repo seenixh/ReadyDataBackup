@@ -108,9 +108,14 @@ public static class Secret
     }
 }
 
+/// <summary>
+/// The companion's log (client\companion.log, 1 MB, then companion.log.old). Personal details are masked as each line
+/// is written (<see cref="ReadyDataBackup.Core.Util.PrivacyMask"/>); Save logs puts it in one file for a problem report.
+/// </summary>
 public static class Log
 {
     private static readonly object Gate = new();
+    private static long _nextLearn;
 
     public static void Write(string message)
     {
@@ -118,11 +123,17 @@ public static class Log
         {
             lock (Gate)
             {
+                if (Environment.TickCount64 >= _nextLearn)
+                {
+                    _nextLearn = Environment.TickCount64 + 5 * 60_000;
+                    CompanionLogs.LearnNames();
+                }
                 Directory.CreateDirectory(CompanionPaths.ClientDir);
                 var file = CompanionPaths.LogFile;
                 var info = new FileInfo(file);
                 if (info.Exists && info.Length > 1024 * 1024) File.Move(file, file + ".old", overwrite: true);
-                File.AppendAllText(file, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} [{Environment.ProcessId} {(Elevation.IsElevated ? "admin" : Environment.UserName)}] {message}{Environment.NewLine}");
+                var text = ReadyDataBackup.Core.Util.PrivacyMask.Mask(message);
+                File.AppendAllText(file, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} [{Environment.ProcessId} {(Elevation.IsElevated ? "admin" : "user")}] {text}{Environment.NewLine}");
             }
         }
         catch { /* logging must never break anything */ }
@@ -154,6 +165,10 @@ public sealed class Pairing
     public string ServerName { get; set; } = "";
     public string Computer { get; set; } = "";
     public DateTime PairedUtc { get; set; }
+    /// <summary>The server installation last seen. When it changes, the server moved to another PC.</summary>
+    public string? ServerInstance { get; set; }
+    /// <summary>The server moved to another PC: this PC's sharing must let the new PC in (one administrator step).</summary>
+    public bool SharingNeedsUpdate { get; set; }
 
     public static Pairing? Load() => Json.Read<Pairing>(CompanionPaths.PairingFile);
     public void Save() => Json.Write(CompanionPaths.PairingFile, this);
@@ -227,6 +242,10 @@ public sealed class ServerStatus
     public string ServerName { get; set; } = "";
     public string ServerVersion { get; set; } = "";
     public List<string> ServerAddresses { get; set; } = new();
+    /// <summary>Identifies the server installation; it changes when the server moves to another PC.</summary>
+    public string? ServerInstance { get; set; }
+    /// <summary>Sent by a server that moved to another PC: the new address.</summary>
+    public string? MovedTo { get; set; }
     public string? NotReady { get; set; }
     public string? Paused { get; set; }
     public List<ItemStatus> Items { get; set; } = new();

@@ -542,7 +542,6 @@
                                   Content="Run one job at a time (recommended when jobs share the same physical disks)" />
                         <CheckBox IsChecked="{Binding Draft.General.StartInTrayAtLogon}" Margin="0,8,0,0" Content="Start in the notification area when I sign in" />
                         <CheckBox IsChecked="{Binding Draft.General.CloseToTray}" Margin="0,8,0,0" Content="Closing the window keeps Ready Data Backup in the notification area" />
-                        <CheckBox IsChecked="{Binding Draft.General.DebugLogging}" Margin="0,8,0,0" Content="Debug logging (more detail in the diagnostic log; turn on while tracking down a problem)" />
                         <Grid Margin="0,4,0,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="220" />
@@ -636,7 +635,7 @@
                     <StackPanel>
                         <TextBlock Text="Export and import settings" Style="{StaticResource CardTitle}" />
                         <TextBlock Style="{StaticResource Caption}"
-                                   Text="Save all backup jobs and settings to a file, to keep a copy, move to a new computer or undo a change. Passwords are not exported, and an import keeps the passwords and web access settings already set here. A copy of the configuration is also kept automatically each day." />
+                                   Text="Save all backup jobs and settings to a file, to keep a copy or undo a change. Passwords are not exported, and an import keeps the passwords and web access settings already set here. A copy of the configuration is also kept automatically each day. To replace this PC, use Move to a new PC below: it brings the passwords, paired PCs and history too." />
                         <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
                             <Button Command="{Binding ExportSettingsCommand}" Margin="0,0,8,0">
                                 <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource BtnIcon}" Text="&#xEDE1;" /><TextBlock Text="Export settings…" /></StackPanel>
@@ -646,6 +645,52 @@
                             </Button>
                             <Button Command="{Binding OpenConfigBackupsCommand}" Content="Open automatic copies" />
                         </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Move to a new PC -->
+                <Border Style="{StaticResource SectionCard}">
+                    <StackPanel>
+                        <TextBlock Text="Move to a new PC" Style="{StaticResource CardTitle}" />
+                        <TextBlock Style="{StaticResource Caption}"
+                                   Text="Replacing this PC? Make a move file here and open it on the new PC. It brings the backup jobs and settings with their passwords, the web dashboard and its certificate, the paired PCs and the history, and finds the backup drives there even if they get other letters. A passphrase protects it." />
+                        <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                            <Button Command="{Binding MakeMoveFileCommand}" Margin="0,0,8,0" ToolTip="On the old PC: save everything the new PC needs" AutomationProperties.Name="Make move file…">
+                                <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource BtnIcon}" Text="&#xE74E;" /><TextBlock Text="Make move file…" /></StackPanel>
+                            </Button>
+                            <Button Command="{Binding OpenMoveFileCommand}" ToolTip="On the new PC: set it up from a move file" AutomationProperties.Name="Open move file…">
+                                <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource BtnIcon}" Text="&#xE8E5;" /><TextBlock Text="Open move file…" /></StackPanel>
+                            </Button>
+                        </StackPanel>
+                        <StackPanel Margin="0,18,0,0" Visibility="{Binding HasCompanionPcs, Converter={StaticResource BoolVis}}">
+                            <TextBlock Text="Tell the other PCs" Style="{StaticResource FieldLabel}" />
+                            <TextBlock Style="{StaticResource FieldHelp}" TextWrapping="Wrap"
+                                       Text="After moving to a PC with another name, enter that name here. The paired PCs switch to it when they next check in, after making sure it is the same backup server. Leave this PC on until they have. Not needed when the new PC has the same name." />
+                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                <TextBox Text="{Binding MoveNewPcName, UpdateSourceTrigger=PropertyChanged}" Width="240" AutomationProperties.Name="New PC's name" />
+                                <Button Command="{Binding TellCompanionsCommand}" Content="Tell them" Margin="8,0,0,0" />
+                            </StackPanel>
+                        </StackPanel>
+                        <DockPanel Margin="0,12,0,0" Visibility="{Binding MovedToText, Converter={StaticResource HasVis}}">
+                            <Button DockPanel.Dock="Right" Command="{Binding StopTellingCommand}" Content="Stop telling them" Margin="12,0,0,0" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding MovedToText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Logs and problem reports -->
+                <Border Style="{StaticResource SectionCard}">
+                    <StackPanel>
+                        <TextBlock Text="Logs and problem reports" Style="{StaticResource CardTitle}" />
+                        <TextBlock Style="{StaticResource Caption}"
+                                   Text="Every part of Ready Data Backup writes what it does and any problems to a log. To report a problem, save the logs to one file and attach it. Names, user names, e-mail and IP addresses and home folders are masked in the logs, and the file holds no passwords or backed-up files." />
+                        <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                            <Button Command="{Binding SaveLogsCommand}" Margin="0,0,8,0" AutomationProperties.Name="Save logs…">
+                                <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource BtnIcon}" Text="&#xE74E;" /><TextBlock Text="Save logs…" /></StackPanel>
+                            </Button>
+                            <Button Command="{Binding OpenEngineLogCommand}" Content="Open the log" />
+                        </StackPanel>
+                        <CheckBox IsChecked="{Binding Draft.General.DebugLogging}" Margin="0,14,0,0" Content="Debug logging (more detail in the log; turn on while tracking down a problem)" />
                     </StackPanel>
                 </Border>
 
@@ -666,8 +711,7 @@
                         <TextBlock Style="{StaticResource Caption}" Margin="0,10,0,0"><Run Text="Program: " /><Run Text="{Binding ExePath, Mode=OneWay}" /></TextBlock>
                         <TextBlock Style="{StaticResource Caption}"><Run Text="Data, logs and history: " /><Run Text="{Binding DataFolder, Mode=OneWay}" /></TextBlock>
                         <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                            <Button Command="{Binding OpenDataFolderCommand}" Content="Open data folder" Margin="0,0,8,0" />
-                            <Button Command="{Binding OpenEngineLogCommand}" Content="Open engine log" />
+                            <Button Command="{Binding OpenDataFolderCommand}" Content="Open data folder" />
                         </StackPanel>
                     </StackPanel>
                 </Border>
