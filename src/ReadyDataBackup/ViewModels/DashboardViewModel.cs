@@ -43,6 +43,7 @@ public sealed class DashboardViewModel : PageViewModel
         OpenHistoryCommand = new RelayCommand(() => _main.Navigate(_main.History));
         PauseCommand = new RelayCommand(PauseBackups, _ => !_s.DemoMode);
         ResumeCommand = new RelayCommand(ResumeBackups, () => !_s.DemoMode);
+        MuteFindingCommand = new RelayCommand(p => MuteFinding(p as MonitorFinding), _ => !_s.DemoMode);
         _s.ConfigChanged += Rebuild;
         _s.DrivesChanged += () => Application.Current.Dispatcher.Invoke(UpdateDisks);
         Rebuild();
@@ -65,6 +66,7 @@ public sealed class DashboardViewModel : PageViewModel
     /// <summary>Parameter: hours as text; "0" pauses until resumed.</summary>
     public ICommand PauseCommand { get; }
     public ICommand ResumeCommand { get; }
+    public ICommand MuteFindingCommand { get; }
 
     private PauseState? _pause;
     public bool IsPaused => _pause != null;
@@ -92,6 +94,31 @@ public sealed class DashboardViewModel : PageViewModel
             Dialogs.Error("Could not pause backups: " + ex.Message);
         }
         RefreshStates();
+        _ = EvaluateFindingsAsync();
+    }
+
+    /// <summary>Turns a warning off: it isn't shown or sent any more, unless it gets worse (Settings › Health monitor turns it back on).</summary>
+    private void MuteFinding(MonitorFinding? f)
+    {
+        if (f == null) return;
+        var comesBack = f.Kinds is { Count: > 0 } ? "It comes back if the disk gets a different problem or gets worse. "
+            : f.Level < NotifyLevel.Error ? "It comes back if it gets worse. " : "";
+        if (!Dialogs.Confirm($"Turn off this warning?\n\n{f.Title}\n\nIt won't be shown on the dashboards or sent by e-mail or notification any more. " +
+                             comesBack + "You can turn it back on in Settings › Health monitor.", "Turn off a warning")) return;
+        try
+        {
+            _s.UpdateConfig(c =>
+            {
+                c.Monitor.Muted.RemoveAll(m => m.Key == f.Key);
+                c.Monitor.Muted.Add(MonitorService.MuteFor(f));
+            });
+        }
+        catch (Exception ex)
+        {
+            Dialogs.Error("The warning couldn't be turned off: " + ex.Message);
+            return;
+        }
+        EngineLog.Info($"Warning turned off from the desktop app: '{f.Title}'");
         _ = EvaluateFindingsAsync();
     }
 

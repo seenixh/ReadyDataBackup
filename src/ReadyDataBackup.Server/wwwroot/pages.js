@@ -34,7 +34,11 @@ RDB.pages.dashboard = {
           h("div", { class: "card-head" }, h("h2", null, `Needs attention (${problems.length})`)),
           h("ul", { class: "findings" }, problems.map((f) => h("li", null,
             h("span", { class: "dot " + (f.level === "Error" ? "t-bad" : "t-warn") }),
-            h("div", null, h("strong", null, f.title), h("div", { class: "small muted" }, f.message)))))) : null,
+            h("div", { class: "grow" }, h("strong", null, f.title), h("div", { class: "small muted" }, f.message)),
+            h("button", { type: "button", class: "small", style: { alignSelf: "flex-start" }, title: "Turn off this warning",
+              "aria-label": "Turn off this warning: " + f.title, onclick: (e) => busy(e, () => mute(f)) }, "Turn off"))))) : null,
+        data.muted ? h("p", { class: "small muted" }, `${data.muted} warning${data.muted === 1 ? " is" : "s are"} turned off. `,
+          h("a", { href: "#/settings" }, "Turn back on in Settings ›")) : null,
         data.jobs.length === 0
           ? h("div", { class: "card empty" }, h("p", null, "No backup jobs yet."), h("a", { class: "btn", href: "#/jobs/new" }, "Create a backup job"))
           : h("div", { class: "grid jobs" }, data.jobs.map(jobCard)),
@@ -43,6 +47,16 @@ RDB.pages.dashboard = {
         data.drivesError ? h("p", { class: "t-warn small" }, "Drive health: " + data.drivesError) : null,
         h("div", { class: "section" }, h("div", { class: "card-head" }, h("h2", { class: "grow" }, "Recent activity"), h("a", { href: "#/diagnostics", class: "small" }, "All events ›")),
           eventsList(data.events)));
+    }
+
+    // A warning you don't need: not shown or sent any more, unless it gets worse.
+    async function mute(f) {
+      const back = f.kinds && f.kinds.length ? "It comes back if the disk gets a different problem or gets worse. "
+        : f.level !== "Error" ? "It comes back if it gets worse. " : "";
+      if (!(await confirmDlg("Turn off a warning", `Turn off “${f.title}”? It won't be shown on the dashboards or sent by e-mail or notification any more. ${back}You can turn it back on in Settings › Health monitor.`, "Turn off"))) return;
+      await POST("/monitor/mute", { key: f.key });
+      toast("Warning turned off.", "good");
+      await load(false);
     }
 
     function jobCard(j) {

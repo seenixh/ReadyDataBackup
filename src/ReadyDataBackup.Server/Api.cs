@@ -18,6 +18,7 @@ public sealed record PasswordChangeRequest(string? Current, string? New);
 public sealed record PauseRequest(double? Hours, string? Reason);
 public sealed record EnabledRequest(bool Enabled);
 public sealed record PathRequest(string? Path);
+public sealed record KeyRequest(string? Key);
 public sealed record MarkerRequest(string? Folder, bool Source, string? JobName);
 public sealed record RestoreItemRequest(string Snapshot, string Path);
 public sealed record RestoreRequest(List<RestoreItemRequest>? Items, string? Target, RestoreConflict Conflict = RestoreConflict.KeepBoth);
@@ -143,6 +144,7 @@ internal static partial class Api
                 pause = PauseDto(JobControl.ReadPause(ctx.Paths)),
                 jobs = cfg.Jobs.Select(j => JobSummary(ctx, j, mon.Findings)).ToList(),
                 findings = mon.Findings,
+                muted = cfg.Monitor.Muted.Count,
                 checkedUtc = mon.CheckedUtc,
                 disks = mon.Drives == null ? null : DisksDto(mon.Drives),
                 drivesError = mon.Drives?.Error,
@@ -657,7 +659,11 @@ internal static partial class Api
                     c.General = s.General;
                     c.General.Theme = theme;
                 }
-                if (s.Monitor != null) c.Monitor = s.Monitor;
+                if (s.Monitor != null)
+                {
+                    s.Monitor.Muted = c.Monitor.Muted; // turned on and off on their own, not with Save settings
+                    c.Monitor = s.Monitor;
+                }
                 if (s.Notifications != null)
                 {
                     var keep = c.Notifications.Email.ProtectedPassword;
@@ -780,11 +786,15 @@ internal static partial class Api
 
     private static void MapSystem(RouteGroupBuilder api, ServerContext ctx)
     {
-        api.MapGet("/tasks", () => Results.Ok(new
+        api.MapGet("/tasks", () =>
         {
-            tasks = TaskSchedulerService.ListOurTasks().Select(TaskDto),
-            legacy = TaskSchedulerService.FindLegacyRobocopyTasks().Select(TaskDto),
-        }));
+            var jobs = ctx.GetConfig().Jobs;
+            return Results.Ok(new
+            {
+                tasks = TaskSchedulerService.ListOurTasks().Select(TaskDto),
+                legacy = LegacyCoverage.LegacyTasks(refresh: true).Select(t => LegacyDto(t, jobs)),
+            });
+        });
 
         api.MapPost("/tasks/sync", (HttpContext h) =>
         {
@@ -799,7 +809,11 @@ internal static partial class Api
             var t = TaskSchedulerService.FindLegacyRobocopyTasks().FirstOrDefault(x => string.Equals(x.Path, req.Path, StringComparison.OrdinalIgnoreCase))
                     ?? throw new KeyNotFoundException("That task was not found.");
             TaskSchedulerService.SetEnabled(t.Path, false);
-            EngineLog.Info($"Old robocopy task '{t.Path}' disabled by {Actor(h)}");
+            LegacyCoverage.Invalidate();
+            ctx.InvalidateMonitor();
+            var uncovered = LegacyCoverage.Copies(t.Action).Where(c => !LegacyCoverage.IsCovered(c.Source, ctx.GetConfig().Jobs)).Select(c => c.Source).ToList();
+            EngineLog.Info($"Old robocopy task '{t.Path}' disabled by {Actor(h)}" +
+                           (uncovered.Count > 0 ? $"; no job backs up {string.Join(", ", uncovered)}" : ""));
             return Results.Ok(new { ok = true });
         });
 
@@ -811,6 +825,51 @@ internal static partial class Api
             var r = await ctx.GetMonitorAsync(refresh: true, ct);
             return Results.Ok(new { r.CheckedUtc, r.Findings });
         });
+
+        // Turn a warning off: it isn't shown or sent any more, unless it gets worse.
+        api.MapPost("/monitor/mute", async (KeyRequest req, HttpContext h, CancellationToken ct) =>
+        {
+            var r = await ctx.GetMonitorAsync(refresh: false, ct);
+            var f = r.Findings.FirstOrDefault(x => x.Key == req.Key) ?? throw new KeyNotFoundException("That warning isn't showing any more.");
+            ctx.UpdateConfig(c =>
+            {
+                c.Monitor.Muted.RemoveAll(m => m.Key == f.Key);
+                c.Monitor.Muted.Add(MonitorService.MuteFor(f));
+            });
+            ctx.InvalidateMonitor();
+            EngineLog.Info($"Warning turned off by {Actor(h)}: '{f.Title}'");
+            return Results.Ok(new { ok = true });
+        });
+
+        api.MapPost("/monitor/unmute", (KeyRequest req, HttpContext h) =>
+        {
+            MutedWarning? removed = null;
+            ctx.UpdateConfig(c =>
+            {
+                removed = c.Monitor.Muted.FirstOrDefault(m => m.Key == req.Key);
+                c.Monitor.Muted.RemoveAll(m => m.Key == req.Key);
+            });
+            ctx.InvalidateMonitor();
+            if (removed != null) EngineLog.Info($"Warning turned back on by {Actor(h)}: '{removed.Title}'");
+            return Results.Ok(new { ok = true });
+        });
+    }
+
+    /// <summary>An old robocopy task, and whether a job here backs up what it copied.</summary>
+    private static object LegacyDto(ScheduledTaskInfo t, IReadOnlyList<BackupJob> jobs)
+    {
+        var copies = LegacyCoverage.Copies(t.Action).Select(c => new
+        {
+            source = c.Source,
+            destination = c.Destination,
+            job = LegacyCoverage.CoveredBy(c.Source, jobs)?.Name,
+        }).ToList();
+        return new
+        {
+            t.Name, t.Path, t.Enabled, t.State, t.LastRun, t.LastResult, t.LastResultText, t.NextRun, t.Action, t.RunAs,
+            copies,
+            uncovered = copies.Where(c => c.job == null).Select(c => c.source).ToList(),
+        };
     }
 
     private static object TaskDto(ScheduledTaskInfo t) => new

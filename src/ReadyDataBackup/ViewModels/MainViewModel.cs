@@ -24,6 +24,7 @@ public sealed class MainViewModel : ObservableObject
         Drives = new DrivesViewModel(services);
         Updates = new UpdateViewModel(services);
         Settings = new SettingsViewModel(services, Updates);
+        Updates.UnsavedJobs = () => Jobs.UnsavedNames;
         ShowUpdateCommand = new RelayCommand(ShowUpdates);
         Pages = [Dashboard, Jobs, History, Restore, Drives, Settings];
         _selected = Dashboard;
@@ -35,6 +36,8 @@ public sealed class MainViewModel : ObservableObject
             Updates.Tick();
             Dashboard.Tick(_second);
             if (!ReferenceEquals(SelectedPage, Dashboard)) SelectedPage.Tick(_second);
+            Jobs.RefreshUnsaved();
+            if (_second % 2 == 0) Jobs.PersistDrafts();
             if (_second % 600 == 0) _ = _s.RefreshDrivesAsync();
             // Pick up changes made from the web dashboard.
             if (_second % 3 == 0 && !_s.DemoMode) _s.ReloadIfChangedExternally();
@@ -88,6 +91,14 @@ public sealed class MainViewModel : ObservableObject
     }
 
     public void Navigate(PageViewModel page) => SelectedPage = page;
+
+    /// <summary>Before the app closes: asks about unsaved jobs and goes to them if the answer is No. True to close.</summary>
+    public bool ConfirmClose()
+    {
+        if (Jobs.ConfirmClose()) return true;
+        SelectedPage = Jobs;
+        return false;
+    }
 
     /// <summary>Settings, scrolled to its Updates card.</summary>
     public void ShowUpdates()

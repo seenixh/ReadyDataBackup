@@ -31,12 +31,20 @@ public partial class MainWindow : Window
 
     public bool ReallyClosing { get; set; }
 
+    /// <summary>Asked before the window closes the app (not when it only hides to the tray). False keeps it open.</summary>
+    public Func<bool>? ConfirmClose { get; set; }
+
     protected override void OnClosing(CancelEventArgs e)
     {
         if (HideOnClose && !ReallyClosing)
         {
             e.Cancel = true;
             Hide();
+            return;
+        }
+        if (!ReallyClosing && ConfirmClose?.Invoke() == false)
+        {
+            e.Cancel = true;
             return;
         }
         base.OnClosing(e);

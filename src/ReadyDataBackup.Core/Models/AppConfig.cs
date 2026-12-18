@@ -178,6 +178,20 @@ public sealed class MonitorSettings
     public int DiskTemperatureWarnC { get; set; } = 55;
     public int FreeSpaceWarnPercent { get; set; } = 10;
     public int RemindAfterHours { get; set; } = 24;
+    /// <summary>Warnings the user turned off. They come back if the problem gets worse.</summary>
+    public List<MutedWarning> Muted { get; set; } = new();
+}
+
+/// <summary>A health warning the user turned off.</summary>
+public sealed class MutedWarning
+{
+    public string Key { get; set; } = "";
+    /// <summary>For a disk: the problems it had (e.g. hot). A different problem on the same disk still shows.</summary>
+    public List<string>? Kinds { get; set; }
+    /// <summary>The level it had; it shows again if it becomes worse.</summary>
+    public NotifyLevel Level { get; set; }
+    public string Title { get; set; } = "";
+    public DateTime MutedUtc { get; set; }
 }
 
 public sealed class GeneralSettings

@@ -5,6 +5,7 @@ using ReadyDataBackup.Core.Import;
 using ReadyDataBackup.Core.Models;
 using ReadyDataBackup.Core.Monitoring;
 using ReadyDataBackup.Core.Robocopy;
+using ReadyDataBackup.Core.Storage;
 using ReadyDataBackup.Core.Util;
 using ReadyDataBackup.Infrastructure;
 using ReadyDataBackup.Services;
@@ -24,10 +25,12 @@ public sealed class JobsViewModel : PageViewModel
         NewCommand = new RelayCommand(() => AddNew());
         ImportCommand = new RelayCommand(Import);
         SaveCommand = new RelayCommand(Save, () => Selected != null && (Selected.IsDirty || Selected.IsNew));
+        SaveAllCommand = new RelayCommand(SaveAll, () => HasUnsaved);
         RevertCommand = new RelayCommand(Revert, () => Selected is { IsDirty: true });
         DeleteCommand = new RelayCommand(Delete, () => Selected != null);
         DuplicateCommand = new RelayCommand(Duplicate, () => Selected != null);
         Reload();
+        RestoreDrafts();
         // Jobs edited from the web dashboard show up here, unless you are in the middle of editing.
         _s.ConfigChanged += () =>
         {
@@ -59,6 +62,7 @@ public sealed class JobsViewModel : PageViewModel
     public ICommand NewCommand { get; }
     public ICommand ImportCommand { get; }
     public ICommand SaveCommand { get; }
+    public ICommand SaveAllCommand { get; }
     public ICommand RevertCommand { get; }
     public ICommand DeleteCommand { get; }
     public ICommand DuplicateCommand { get; }
@@ -91,6 +95,121 @@ public sealed class JobsViewModel : PageViewModel
         Selected = editor;
         OnPropertyChanged(nameof(HasJobs));
         Status = "New job — fill in the details and save.";
+        RefreshUnsaved();
+    }
+
+    // ---- Unsaved jobs -----------------------------------------------------------------------
+    // A job that was added or imported but not saved doesn't run. They're kept on disk (state/job-drafts.json),
+    // shown again when the app opens, flagged on the page and its menu badge, and the health check warns about them.
+
+    private string? _draftsWritten;
+
+    public List<JobEditorViewModel> Unsaved => Editors.Where(e => e.IsDirty || e.IsNew).ToList();
+    public IReadOnlyList<string> UnsavedNames => Unsaved.Select(e => e.Name).ToList();
+    public bool HasUnsaved { get; private set; }
+    public bool CanSaveAll { get; private set; }
+    public string UnsavedText { get; private set; } = "";
+
+    /// <summary>Updates the banner and the menu badge. Called every second and after each change.</summary>
+    public void RefreshUnsaved()
+    {
+        var list = Unsaved;
+        var text = list.Count switch
+        {
+            0 => "",
+            1 when list[0].IsNew => $"'{list[0].Name}' isn't saved, so it doesn't run yet.",
+            1 => $"Changes to '{list[0].Name}' aren't saved yet.",
+            _ => $"{list.Count} jobs aren't saved: {Quoted(list)}." + (list.Any(e => e.IsNew) ? " New jobs don't run until they're saved." : ""),
+        };
+        if (text == UnsavedText && HasUnsaved == list.Count > 0) return;
+        UnsavedText = text;
+        HasUnsaved = list.Count > 0;
+        CanSaveAll = list.Count > 1;
+        Badge = list.Count;
+        OnPropertiesChanged(nameof(UnsavedText), nameof(HasUnsaved), nameof(CanSaveAll));
+    }
+
+    private static string Quoted(IEnumerable<JobEditorViewModel> editors) => string.Join(", ", editors.Select(e => $"'{e.Name}'"));
+
+    /// <summary>Keeps the unsaved jobs on disk, so closing the app, an update or a restart doesn't lose them.</summary>
+    public void PersistDrafts()
+    {
+        if (_s.DemoMode) return;
+        var drafts = Unsaved.Select(e => new JobDraft { OriginalId = e.IsNew ? null : e.OriginalId, SinceUtc = e.DirtySinceUtc, Job = e.Job }).ToList();
+        string json;
+        try { json = Json.Serialize(drafts, indented: false); }
+        catch (Exception ex)
+        {
+            EngineLog.Debug("Unsaved jobs couldn't be read for keeping: " + ex.Message);
+            return;
+        }
+        if (json == _draftsWritten) return;
+        _draftsWritten = json;
+        JobDrafts.Write(_s.Paths, drafts);
+    }
+
+    /// <summary>Shows the jobs that weren't saved when the app last closed.</summary>
+    private void RestoreDrafts()
+    {
+        if (_s.DemoMode) return;
+        List<JobDraft> drafts;
+        try { drafts = JobDrafts.Read(_s.Paths); }
+        catch (Exception ex)
+        {
+            EngineLog.Warn("The unsaved jobs from last time couldn't be read: " + ex.Message);
+            return;
+        }
+        var restored = new List<JobEditorViewModel>();
+        foreach (var d in drafts)
+        {
+            var job = d.Job;
+            var existing = d.OriginalId == null ? null : Editors.FirstOrDefault(e => e.OriginalId == d.OriginalId);
+            JobEditorViewModel ed;
+            if (existing != null)
+            {
+                job.Id = existing.OriginalId;
+                job.Network = existing.Job.Network; // the other PC's share and sign-in stay as saved
+                ed = new JobEditorViewModel(_s, job, isNew: false, Siblings, dirtySince: d.SinceUtc);
+                Editors[Editors.IndexOf(existing)] = ed;
+            }
+            else
+            {
+                if (d.OriginalId == null && _s.Config.FindJob(job.Id) != null) continue; // it was saved after all
+                if (job.Network != null) continue; // the other PC's folder was removed meanwhile
+                ed = new JobEditorViewModel(_s, job, isNew: true, Siblings, dirtySince: d.SinceUtc);
+                Editors.Add(ed);
+            }
+            restored.Add(ed);
+        }
+        if (restored.Count == 0) return;
+        Selected = restored[0];
+        OnPropertyChanged(nameof(HasJobs));
+        Status = restored.Count == 1
+            ? $"'{restored[0].Name}' wasn't saved last time, so it's shown again. Check it and click Save, or delete it."
+            : $"{restored.Count} jobs weren't saved last time, so they're shown again. Check them and click Save all.";
+        EngineLog.Info($"Unsaved jobs from last time shown again: {Quoted(restored)}");
+        RefreshUnsaved();
+    }
+
+    /// <summary>Before the app closes. Unsaved jobs are kept for next time, but don't run until they're saved. True to close.</summary>
+    public bool ConfirmClose()
+    {
+        PersistDrafts();
+        var list = Unsaved;
+        if (list.Count == 0) return true;
+        var lines = string.Join("\n", list.Select(e => e.IsNew
+            ? $"• {e.Name} — new: it doesn't run until it's saved"
+            : $"• {e.Name} — changed: it runs with its old settings until it's saved"));
+        var one = list.Count == 1;
+        if (!Dialogs.Confirm($"{(one ? "This job isn't" : "These jobs aren't")} saved:\n\n{lines}\n\n" +
+                             $"{(one ? "It's" : "They're")} kept and shown again the next time Ready Data Backup opens.\n\n" +
+                             $"Close anyway? Choose No to go back and save {(one ? "it" : "them")}.", "Unsaved jobs"))
+        {
+            Selected = list[0];
+            return false;
+        }
+        EngineLog.Info($"Closed with unsaved jobs, kept for next time: {Quoted(list)}");
+        return true;
     }
 
     private string UniqueName(string baseName)
@@ -110,7 +229,7 @@ public sealed class JobsViewModel : PageViewModel
         };
         if (dlg.ShowDialog() != true) return;
         var notes = new List<string>();
-        var count = 0;
+        var imported = new List<string>();
         foreach (var file in dlg.FileNames)
         {
             var result = RobocopyScriptImporter.ImportFile(file);
@@ -118,15 +237,24 @@ public sealed class JobsViewModel : PageViewModel
             {
                 job.Name = UniqueName(job.Name);
                 AddNew(job);
-                count++;
+                imported.Add($"'{job.Name}' ({job.SourcePath} → {job.DestinationPath})");
             }
             notes.AddRange(result.Notes.Select(n => $"{Path.GetFileName(file)}: {n}"));
         }
-        Status = $"Imported {count} job(s). Review the settings, then Save each one.";
-        Dialogs.Info($"Imported {count} job(s) from {dlg.FileNames.Length} script(s).\n\n" +
+        var count = imported.Count;
+        var jobs = count == 1 ? "1 job" : $"{count} jobs";
+        var scripts = dlg.FileNames.Length == 1 ? "1 script" : $"{dlg.FileNames.Length} scripts";
+        if (count > 0)
+            EngineLog.Info($"Imported {jobs} from {string.Join(", ", dlg.FileNames.Select(Path.GetFileName))}, not saved yet: {string.Join(", ", imported)}");
+        Status = count == 0 ? "No robocopy command was found." :
+            $"Imported {jobs}. {(count == 1 ? "It doesn't" : "They don't")} run until saved: check {(count == 1 ? "it and click Save" : "each one and click Save, or Save all")}.";
+        RefreshUnsaved();
+        Dialogs.Info($"Imported {jobs} from {scripts}.\n\n" +
                      (notes.Count > 0 ? string.Join("\n\n", notes) + "\n\n" : "") +
-                     "Imported jobs start with versioning and the safety guard ON. Review each job and click Save. " +
-                     "Remember to disable the old Task Scheduler entries (Settings › Scheduled tasks) so backups don't run twice.");
+                     (count == 0 ? "" :
+                         $"Imported jobs don't run until you save them: check {(count == 1 ? "the job and click Save" : "each job and click Save, or click Save all")}. " +
+                         "They start with versioning and the safety guard on. ") +
+                     "Turn off the old tasks (Settings › Scheduled tasks) only after the new jobs have run, so backups don't run twice.");
     }
 
     private void Save()
@@ -139,29 +267,58 @@ public sealed class JobsViewModel : PageViewModel
             Dialogs.Warn("Please fix these first:\n\n• " + string.Join("\n• ", ed.Errors));
             return;
         }
-        ed.Job.SourcePath = PathUtil.NormalizeDir(ed.Job.SourcePath);
-        ed.Job.DestinationPath = PathUtil.NormalizeDir(ed.Job.DestinationPath);
-        var saved = ed.Job.Clone();
+        SaveEditors([ed]);
+    }
+
+    /// <summary>Saves every unsaved job that has no problems; the others are listed.</summary>
+    private void SaveAll()
+    {
+        var pending = Unsaved;
+        if (pending.Count == 0) return;
+        foreach (var ed in pending) ed.Revalidate();
+        var bad = pending.Where(e => e.Errors.Count > 0).ToList();
+        var good = pending.Except(bad).ToList();
+        if (good.Count > 0) SaveEditors(good);
+        if (bad.Count == 0) return;
+        Selected = bad[0];
+        Dialogs.Warn((good.Count > 0 ? $"Saved {Quoted(good)}.\n\n" : "") +
+                     string.Join("\n\n", bad.Select(e => $"'{e.Name}' isn't saved yet. Please fix these first:\n• " + string.Join("\n• ", e.Errors))));
+    }
+
+    private void SaveEditors(IReadOnlyList<JobEditorViewModel> editors)
+    {
+        var jobs = new List<BackupJob>();
+        foreach (var ed in editors)
+        {
+            ed.Job.SourcePath = PathUtil.NormalizeDir(ed.Job.SourcePath);
+            ed.Job.DestinationPath = PathUtil.NormalizeDir(ed.Job.DestinationPath);
+            jobs.Add(ed.Job.Clone());
+        }
         _saving = true;
         try
         {
             _s.UpdateConfig(config =>
             {
-                var idx = config.Jobs.FindIndex(j => j.Id == saved.Id);
-                // The other PC's share and sign-in belong to its companion app (it may have renewed them meanwhile).
-                saved.Network = idx >= 0 ? config.Jobs[idx].Network : null;
-                if (saved.Network != null)
+                foreach (var saved in jobs)
                 {
-                    saved.SourcePath = saved.Network.UncRoot;
-                    saved.SourceMarker = null;
+                    var idx = config.Jobs.FindIndex(j => j.Id == saved.Id);
+                    // The other PC's share and sign-in belong to its companion app (it may have renewed them meanwhile).
+                    saved.Network = idx >= 0 ? config.Jobs[idx].Network : null;
+                    if (saved.Network != null)
+                    {
+                        saved.SourcePath = saved.Network.UncRoot;
+                        saved.SourceMarker = null;
+                    }
+                    if (idx >= 0) config.Jobs[idx] = saved;
+                    else config.Jobs.Add(saved);
                 }
-                if (idx >= 0) config.Jobs[idx] = saved;
-                else config.Jobs.Add(saved);
             });
         }
         finally { _saving = false; }
-        ed.MarkSaved();
-        Status = $"Saved '{ed.Name}'.";
+        foreach (var ed in editors) ed.MarkSaved();
+        Status = editors.Count == 1 ? $"Saved '{editors[0].Name}'." : $"Saved {editors.Count} jobs.";
+        RefreshUnsaved();
+        PersistDrafts();
         TrySyncSchedules();
     }
 
@@ -189,6 +346,9 @@ public sealed class JobsViewModel : PageViewModel
         Editors[idx] = fresh;
         Selected = fresh;
         Status = "Changes discarded.";
+        EngineLog.Info($"Unsaved changes to '{original.Name}' discarded");
+        RefreshUnsaved();
+        PersistDrafts();
     }
 
     private void Delete()
@@ -197,7 +357,9 @@ public sealed class JobsViewModel : PageViewModel
         if (ed == null) return;
         if (!ed.IsNew && !Dialogs.Confirm($"Delete the job '{ed.Name}'?\n\nThe backup data and previous versions on the destination are NOT deleted; " +
                                           "only the job and its schedule are removed.")) return;
+        if (ed.IsNew && !Dialogs.Confirm($"Discard the new job '{ed.Name}'? It was never saved.")) return;
         Editors.Remove(ed);
+        if (ed.IsNew) EngineLog.Info($"Unsaved job '{ed.Name}' discarded");
         if (!ed.IsNew)
         {
             _saving = true;
@@ -208,6 +370,8 @@ public sealed class JobsViewModel : PageViewModel
         }
         Selected = Editors.FirstOrDefault();
         OnPropertyChanged(nameof(HasJobs));
+        RefreshUnsaved();
+        PersistDrafts();
     }
 
     private void Duplicate()
@@ -226,12 +390,13 @@ public sealed class JobEditorViewModel : ObservableObject
     private readonly Func<IEnumerable<BackupJob>> _siblings;
     private bool _dirty;
 
-    public JobEditorViewModel(AppServices s, BackupJob job, bool isNew, Func<IEnumerable<BackupJob>> siblings)
+    public JobEditorViewModel(AppServices s, BackupJob job, bool isNew, Func<IEnumerable<BackupJob>> siblings, DateTime? dirtySince = null)
     {
         _s = s;
         Job = job;
         IsNew = isNew;
-        _dirty = isNew;
+        _dirty = isNew || dirtySince != null;
+        DirtySinceUtc = dirtySince ?? DateTime.UtcNow;
         OriginalId = job.Id;
         _siblings = siblings;
         BrowseSourceCommand = new RelayCommand(() => Browse(true));
@@ -244,7 +409,18 @@ public sealed class JobEditorViewModel : ObservableObject
     public BackupJob Job { get; }
     public string OriginalId { get; }
     public bool IsNew { get; private set; }
-    public bool IsDirty { get => _dirty; private set { if (Set(ref _dirty, value)) OnPropertyChanged(nameof(ListName)); } }
+    public bool IsDirty
+    {
+        get => _dirty;
+        private set
+        {
+            if (value && !_dirty) DirtySinceUtc = DateTime.UtcNow;
+            if (Set(ref _dirty, value)) OnPropertyChanged(nameof(ListName));
+        }
+    }
+
+    /// <summary>When the job was added or first changed without being saved.</summary>
+    public DateTime DirtySinceUtc { get; private set; }
 
     public ICommand BrowseSourceCommand { get; }
     public ICommand BrowseDestinationCommand { get; }

@@ -326,6 +326,28 @@
                         <Button Command="{Binding RunMonitorCommand}" HorizontalAlignment="Left" Margin="0,14,0,0">
                             <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource BtnIcon}" Text="&#xE95E;" /><TextBlock Text="Run health check now" /></StackPanel>
                         </Button>
+
+                        <TextBlock Text="Turned-off warnings" Style="{StaticResource FieldLabel}" Margin="0,18,0,0" />
+                        <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                   Text="Turn off a warning you don't need with the button next to it on the Dashboard or the web dashboard. It isn't shown or sent any more, unless the problem gets worse." />
+                        <TextBlock Text="No warnings are turned off." Style="{StaticResource Caption}" Margin="0,6,0,0"
+                                   Visibility="{Binding HasMutedWarnings, Converter={StaticResource BoolVisInv}}" />
+                        <ItemsControl ItemsSource="{Binding MutedWarnings}" Margin="0,4,0,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,6">
+                                        <Button DockPanel.Dock="Right" Content="Turn back on" VerticalAlignment="Center" Margin="12,0,0,0"
+                                                AutomationProperties.Name="{Binding Title, StringFormat=Turn back on: {0}}"
+                                                Command="{Binding DataContext.UnmuteCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}" />
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                            <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                     </StackPanel>
                 </Border>
 
@@ -619,6 +641,12 @@
                                                     <StackPanel>
                                                         <TextBlock FontWeight="SemiBold"><Run Text="{Binding Path, Mode=OneWay}" /> <Run Text="{Binding State, Mode=OneWay, StringFormat=({0})}" FontWeight="Normal" /></TextBlock>
                                                         <TextBlock Text="{Binding Action}" FontFamily="{StaticResource MonoFont}" FontSize="11.5" TextTrimming="CharacterEllipsis" />
+                                                        <StackPanel Orientation="Horizontal" Margin="0,3,0,0" Visibility="{Binding HasCoverage, Converter={StaticResource BoolVis}}">
+                                                            <TextBlock Text="{Binding CoverageKind, Converter={StaticResource StatusGlyph}}" Style="{StaticResource IconText}" FontSize="13"
+                                                                       Foreground="{Binding CoverageKind, Converter={StaticResource StatusFg}}" Margin="0,1,6,0" VerticalAlignment="Top" />
+                                                            <TextBlock Text="{Binding Coverage}" FontSize="12" TextWrapping="Wrap"
+                                                                       Foreground="{Binding CoverageKind, Converter={StaticResource StatusFg}}" />
+                                                        </StackPanel>
                                                     </StackPanel>
                                                 </DockPanel>
                                             </DataTemplate>

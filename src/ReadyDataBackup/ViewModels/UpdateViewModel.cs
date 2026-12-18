@@ -41,8 +41,14 @@ public sealed class UpdateViewModel : IUpdatesHost
         set => _s.UpdateConfig(c => c.General.CheckForUpdates = value);
     }
 
+    /// <summary>The desktop app's unsaved jobs (set by the main window's view model).</summary>
+    public Func<IReadOnlyList<string>>? UnsavedJobs { get; set; }
+
     public string? BusyReason()
     {
+        if (UnsavedJobs?.Invoke() is { Count: > 0 } unsaved)
+            return (unsaved.Count == 1 ? $"The job '{unsaved[0]}' isn't saved. Save or discard it" : $"{unsaved.Count} jobs aren't saved. Save or discard them") +
+                   " on the Jobs page, then install the update.";
         var running = _s.Config.Jobs.Where(j => _s.History.ReadActiveStatus(j.Id) is { Phase: not RunPhase.Finished }).Select(j => j.Name).ToList();
         return running.Count == 0 ? null
             : $"A backup is running ({string.Join(", ", running)}). Install the update when it has finished.";

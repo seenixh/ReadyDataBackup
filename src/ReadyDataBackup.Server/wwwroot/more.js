@@ -172,9 +172,7 @@ RDB.pages.drives = {
           h("button", { type: "button", onclick: (e) => busy(e, () => load(true)) }, "↻ Refresh")),
         d.error ? h("div", { class: "banner s-warn" }, h("div", { class: "grow" }, d.error)) : null,
         h("div", { class: "grid two" }, d.disks.map((x) => diskCard(x, d.volumes, false))),
-        t.legacy.length ? h("div", { class: "section" }, h("div", { class: "banner s-warn" }, h("div", { class: "grow" },
-          h("strong", null, "Your old robocopy tasks are still active. "), "Running both copies the same data twice and they can get in each other's way. Disable them once your Ready Data Backup jobs are working.")),
-          taskTable(t.legacy, true)) : null,
+        t.legacy.length ? h("div", { class: "section" }, legacyBanner(t.legacy), taskTable(t.legacy, true)) : null,
         h("div", { class: "section" }, h("div", { class: "card-head" }, h("h2", { class: "grow" }, "Scheduled tasks"),
           h("button", { type: "button", onclick: (e) => busy(e, async () => {
             const r = await POST("/tasks/sync");
@@ -184,17 +182,31 @@ RDB.pages.drives = {
           h("p", { class: "muted small" }, "Backups and the hourly health check run from Windows Task Scheduler (folder “Ready Data Backup”) as SYSTEM, independently of this dashboard."),
           t.tasks.length ? taskTable(t.tasks, false) : h("div", { class: "card empty" }, "No scheduled tasks. Use “Repair schedules”.")));
     }
+    function legacyBanner(legacy) {
+      const gaps = legacy.filter((x) => !x.enabled).flatMap((x) => x.uncovered || []);
+      if (legacy.some((x) => x.enabled))
+        return h("div", { class: "banner s-warn" }, h("div", { class: "grow" },
+          h("strong", null, "Your old robocopy tasks are still active. "), "Running both copies the same data twice and they can get in each other's way. Disable them once your Ready Data Backup jobs are working."));
+      if (gaps.length)
+        return h("div", { class: "banner s-bad" }, h("div", { class: "grow" },
+          h("strong", null, `Not backed up: ${gaps.join(", ")}. `), "The old tasks for these are turned off and no job here backs them up. In the desktop app, use Jobs › Import with the old script and save the job."));
+      return h("div", { class: "banner s-good" }, h("div", { class: "grow" }, "Your old robocopy tasks are turned off, and jobs here back up what they copied."));
+    }
     function taskTable(tasks, legacy) {
       return h("div", { class: "table-wrap" }, h("table", null,
         h("thead", null, h("tr", null, h("th", null, "Task"), h("th", null, "State"), h("th", { class: "hide-narrow" }, "Last run"), h("th", { class: "hide-narrow" }, "Result"), h("th", null, "Next run"), legacy ? h("th", null, "") : null)),
         h("tbody", null, tasks.map((x) => h("tr", null,
-          h("td", null, h("div", null, x.name), legacy ? h("div", { class: "small muted break" }, x.action) : null),
+          h("td", null, h("div", null, x.name), legacy ? h("div", { class: "small muted break" }, x.action) : null,
+            legacy && x.copies && x.copies.length ? h("div", { class: "small " + (x.uncovered.length ? "t-warn" : "t-good") },
+              x.copies.map((c) => h("div", null, `${c.source} → ${c.destination}: ` + (c.job ? `backed up by the job “${c.job}”` : "no job here backs this up")))) : null),
           h("td", null, x.enabled ? pill(x.state || "Ready", "s-good") : pill("Disabled", "s-neutral")),
           h("td", { class: "hide-narrow small nowrap" }, fmtTime(x.lastRun)),
           h("td", { class: "hide-narrow small" }, x.lastResultText),
           h("td", { class: "small nowrap" }, x.enabled ? fmtTime(x.nextRun) : "—"),
           legacy ? h("td", { class: "right" }, x.enabled ? h("button", { type: "button", class: "small", onclick: (e) => busy(e, async () => {
-            if (!(await confirmDlg("Disable old task", `Disable “${x.path}”? You can re-enable it in Task Scheduler.`, "Disable"))) return;
+            const gap = x.uncovered && x.uncovered.length
+              ? ` No job here backs up ${x.uncovered.join(" or ")} yet, so once this task is disabled, ${x.uncovered.length === 1 ? "it isn't" : "they aren't"} backed up at all. Import the task's script in the desktop app (Jobs › Import) and save the job first.` : "";
+            if (!(await confirmDlg("Disable old task", `Disable “${x.path}”?${gap} You can re-enable it in Task Scheduler.`, "Disable", !!gap))) return;
             await POST("/tasks/legacy/disable", { path: x.path }); toast("Disabled.", "good"); load(false);
           }) }, "Disable") : null) : null)))));
     }
@@ -319,6 +331,24 @@ RDB.pages.settings = {
         h("td", { class: "hide-narrow small" }, fmtTime(x.createdUtc)), h("td", { class: "small" }, fmtRel(x.lastSeenUtc)))))));
 
     const saveBtn = () => h("button", { type: "button", class: "primary", onclick: (e) => busy(e, save) }, "Save settings");
+    // Warnings turned off on the Dashboard; each can be turned back on here (applies right away, not with Save).
+    const mutedBox = h("div", { class: "stack", style: { marginTop: "14px" } });
+    function drawMuted() {
+      const list = s.monitor.muted || [];
+      fill(mutedBox, h("strong", null, "Turned-off warnings"),
+        h("div", { class: "help muted small" }, "Turn off a warning you don't need with its button on the Dashboard. It isn't shown or sent any more, unless the problem gets worse."),
+        list.length ? h("ul", { class: "findings" }, list.map((m) => h("li", null,
+          h("div", { class: "grow" }, h("strong", null, m.title), h("div", { class: "small muted" }, "Turned off " + fmtRel(m.mutedUtc))),
+          h("button", { type: "button", class: "small", style: { alignSelf: "flex-start" }, "aria-label": "Turn back on: " + m.title,
+            onclick: (e) => busy(e, async () => {
+              await POST("/monitor/unmute", { key: m.key });
+              s.monitor.muted = list.filter((x) => x.key !== m.key);
+              original.monitor.muted = JSON.parse(JSON.stringify(s.monitor.muted));
+              toast("Warning turned back on.", "good");
+              drawMuted();
+            }) }, "Turn back on")))) : h("div", { class: "small muted" }, "No warnings are turned off."));
+    }
+    drawMuted();
     // The cards, beside a list of them and Find a setting (settings-index.js)
     const cards = h("div", { class: "set-cards" },
       card("Appearance", "Theme for this browser. The desktop app has its own setting.", themePicker()),
@@ -338,7 +368,7 @@ RDB.pages.settings = {
       card("Health monitor", "Runs every hour in the background: overdue backups, missing drives, disk health and free space.",
         h("div", { class: "form-grid" }, check("monitor.enabled", "Check health regularly"), num("monitor.intervalMinutes", "Every (minutes)", null, 5, 1440),
           num("monitor.diskTemperatureWarnC", "Warn above (°C)", null, 30, 90), num("monitor.freeSpaceWarnPercent", "Warn when free space below (%)", null, 1, 50),
-          num("monitor.remindAfterHours", "Repeat an unresolved alert after (hours)", null, 1, 720))),
+          num("monitor.remindAfterHours", "Repeat an unresolved alert after (hours)", null, 1, 720)), mutedBox),
       card("General", null, h("div", { class: "form-grid" },
         check("general.runJobsSequentially", "One backup at a time", "Recommended when jobs share drives."),
         num("general.historyRetentionDays", "Keep run history (days)", null, 7, 3650),

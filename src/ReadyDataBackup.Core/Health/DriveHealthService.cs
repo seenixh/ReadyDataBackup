@@ -37,6 +37,8 @@ public sealed class DiskHealth
 
     [JsonIgnore] public HealthLevel Level { get; set; }
     [JsonIgnore] public List<string> Issues { get; set; } = new();
+    /// <summary>Short names of the problems in <see cref="Issues"/> (e.g. hot), so a turned-off warning can tell them apart.</summary>
+    [JsonIgnore] public List<string> IssueKinds { get; set; } = new();
     [JsonIgnore] public int? EffectiveTemperature => Temperature is > 0 ? Temperature : SmartTemperature is > 0 ? SmartTemperature : null;
     [JsonIgnore] public bool HasSmartDetail => ReallocatedSectors.HasValue || PendingSectors.HasValue || PowerOnHours.HasValue || EffectiveTemperature.HasValue;
 }
@@ -116,25 +118,26 @@ public static class DriveHealthService
     public static void Assess(DiskHealth d, MonitorSettings s)
     {
         d.Issues.Clear();
+        d.IssueKinds.Clear();
         var level = HealthLevel.Good;
-        void Raise(HealthLevel l, string msg) { d.Issues.Add(msg); if (l > level) level = l; }
+        void Raise(HealthLevel l, string kind, string msg) { d.Issues.Add(msg); d.IssueKinds.Add(kind); if (l > level) level = l; }
 
         if (!string.IsNullOrEmpty(d.Health) && !d.Health.Equals("Healthy", StringComparison.OrdinalIgnoreCase))
-            Raise(HealthLevel.Critical, $"Windows reports this disk as {d.Health}.");
+            Raise(HealthLevel.Critical, "status", $"Windows reports this disk as {d.Health}.");
         if (d.PendingSectors is > 0)
-            Raise(HealthLevel.Critical, $"{d.PendingSectors} sectors are pending reallocation — the disk is struggling to read data.");
+            Raise(HealthLevel.Critical, "pending", $"{d.PendingSectors} sectors are pending reallocation — the disk is struggling to read data.");
         if (d.OfflineUncorrectable is > 0)
-            Raise(HealthLevel.Critical, $"{d.OfflineUncorrectable} uncorrectable sectors found.");
+            Raise(HealthLevel.Critical, "uncorrectable", $"{d.OfflineUncorrectable} uncorrectable sectors found.");
         if (d.ReallocatedSectors is > 0)
-            Raise(d.ReallocatedSectors > 50 ? HealthLevel.Critical : HealthLevel.Warning, $"{d.ReallocatedSectors} reallocated sectors.");
+            Raise(d.ReallocatedSectors > 50 ? HealthLevel.Critical : HealthLevel.Warning, "reallocated", $"{d.ReallocatedSectors} reallocated sectors.");
         if (d.ReadErrorsUncorrected is > 0 || d.WriteErrorsUncorrected is > 0)
-            Raise(HealthLevel.Warning, $"Uncorrected errors: {d.ReadErrorsUncorrected ?? 0} read, {d.WriteErrorsUncorrected ?? 0} write.");
+            Raise(HealthLevel.Warning, "errors", $"Uncorrected errors: {d.ReadErrorsUncorrected ?? 0} read, {d.WriteErrorsUncorrected ?? 0} write.");
         if (d.EffectiveTemperature is { } t && t >= s.DiskTemperatureWarnC)
-            Raise(HealthLevel.Warning, $"Running hot: {t} °C (warning at {s.DiskTemperatureWarnC} °C).");
+            Raise(HealthLevel.Warning, "hot", $"Running hot: {t} °C (warning at {s.DiskTemperatureWarnC} °C).");
         if (d.Wear is >= 90)
-            Raise(HealthLevel.Warning, $"SSD wear at {d.Wear}%.");
+            Raise(HealthLevel.Warning, "wear", $"SSD wear at {d.Wear}%.");
         if (!string.IsNullOrEmpty(d.Operational) && !d.Operational.Contains("OK", StringComparison.OrdinalIgnoreCase))
-            Raise(HealthLevel.Warning, $"Operational status: {d.Operational}.");
+            Raise(HealthLevel.Warning, "operational", $"Operational status: {d.Operational}.");
         if (level == HealthLevel.Good && !d.HasSmartDetail)
         {
             d.Issues.Add("Detailed SMART data isn't available (common with USB enclosures or without admin rights).");

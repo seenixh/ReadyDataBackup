@@ -15,12 +15,16 @@ public sealed class MonitorFinding
     public string Title { get; set; } = "";
     public string Message { get; set; } = "";
     public string? JobId { get; set; }
+    /// <summary>For a disk: the kinds of problem it has (e.g. hot), so turning off one doesn't hide another.</summary>
+    public List<string>? Kinds { get; set; }
 }
 
 public sealed class MonitorReport
 {
     public DateTime CheckedUtc { get; set; } = DateTime.UtcNow;
     public List<MonitorFinding> Findings { get; set; } = new();
+    /// <summary>Findings the user turned off: not shown and not sent.</summary>
+    public List<MonitorFinding> Muted { get; set; } = new();
     public DriveHealthReport? Drives { get; set; }
 }
 
@@ -122,14 +126,54 @@ public sealed class MonitorService
         foreach (var d in drives.Disks.Where(d => d.Level is HealthLevel.Warning or HealthLevel.Critical))
             Add($"disk:{d.Serial ?? d.Number.ToString()}", d.Level == HealthLevel.Critical ? NotifyLevel.Error : NotifyLevel.Warning,
                 $"Disk {d.Name} ({string.Join(", ", d.Letters.Select(l => l + ":"))}) needs attention",
-                string.Join(" ", d.Issues));
+                string.Join(" ", d.Issues), kinds: d.IssueKinds.Distinct().OrderBy(k => k).ToList());
 
+        // Jobs imported or changed in the desktop app but never saved don't run (or run with their old settings).
+        foreach (var draft in JobDrafts.Read(_paths).Where(d => DateTime.UtcNow - d.SinceUtc > DraftGrace))
+        {
+            var saved = draft.OriginalId == null ? null : _config.FindJob(draft.OriginalId);
+            if (draft.OriginalId == null && _config.FindJob(draft.Job.Id) != null) continue; // saved meanwhile
+            var since = Format.LocalTime(draft.SinceUtc);
+            if (saved == null)
+                Add($"draft:{draft.Job.Id}", NotifyLevel.Warning, $"{draft.Job.Name}: not saved, so it doesn't run",
+                    $"This job ({draft.Job.SourceDisplay} → {draft.Job.DestinationPath}) was added in the desktop app ({since}) but never saved. " +
+                    "Open Ready Data Backup › Jobs, check it and click Save, or delete it if you don't want it.");
+            else
+                Add($"draft:{saved.Id}", NotifyLevel.Warning, $"{saved.Name}: changes not saved",
+                    $"Changes made in the desktop app ({since}) aren't saved, so the job still runs with its old settings. " +
+                    "Open Ready Data Backup › Jobs and click Save or Discard changes.", saved.Id);
+        }
+
+        // A drive the old scripts backed up, whose old task is turned off, and no job here took over.
+        if (checkTasks)
+            foreach (var gap in LegacyCoverage.Find(LegacyCoverage.LegacyTasks(), _config.Jobs))
+                AddGap(gap);
+
+        // Warnings the user turned off stay hidden, unless they get worse.
+        foreach (var f in report.Findings.Where(f => IsMuted(f, m.Muted)).ToList())
+        {
+            report.Findings.Remove(f);
+            report.Muted.Add(f);
+        }
         return report;
 
-        void Add(string key, NotifyLevel level, string title, string message, string? jobId = null)
+        void Add(string key, NotifyLevel level, string title, string message, string? jobId = null, List<string>? kinds = null)
         {
             if (report.Findings.Any(f => f.Key == key)) return;
-            report.Findings.Add(new MonitorFinding { Key = key, Level = level, Title = title, Message = message, JobId = jobId });
+            report.Findings.Add(new MonitorFinding { Key = key, Level = level, Title = title, Message = message, JobId = jobId, Kinds = kinds });
+        }
+
+        void AddGap(LegacyGap gap)
+        {
+            var src = PathUtil.NormalizeDir(gap.Copy.Source);
+            var vol = drives.VolumeFor(src);
+            var name = src + (vol is { Label: { Length: > 0 } label } && PathUtil.SamePath(src, vol.Letter + ":\\") ? $" ({label})" : "");
+            var last = gap.Task.LastRun is { } run ? $" (last run {Format.LocalTime(run.ToUniversalTime())})" : "";
+            Add($"uncovered:{PathUtil.WithSlash(src).ToUpperInvariant()}", NotifyLevel.Error, $"{name} is not backed up",
+                $"The old scheduled task '{gap.Task.Name}' copied {src} to {gap.Copy.Destination}, but it is turned off{last} " +
+                $"and no job here backs up {src}. " +
+                (gap.Copy.Script != null ? $"To add one, go to Jobs › Import, choose {gap.Copy.Script} and click Save. " : "Add a job for it on the Jobs page. ") +
+                $"If {src} doesn't need a backup any more, delete the old task in Task Scheduler or turn this warning off.");
         }
 
         void CheckLocation(BackupJob job, string path, string label, string? marker)
@@ -144,10 +188,25 @@ public sealed class MonitorService
         }
     }
 
+    /// <summary>Unsaved jobs are expected while someone is editing; they're only reported after this long.</summary>
+    public static readonly TimeSpan DraftGrace = TimeSpan.FromMinutes(30);
+
+    /// <summary>True when the user turned this warning off and it hasn't become worse since.</summary>
+    public static bool IsMuted(MonitorFinding f, IEnumerable<MutedWarning>? muted) =>
+        muted != null && muted.Any(m => m.Key == f.Key && f.Level <= m.Level &&
+                                        (f.Kinds is not { Count: > 0 } || f.Kinds.All(k => m.Kinds?.Contains(k) == true)));
+
+    /// <summary>What to store to turn this warning off.</summary>
+    public static MutedWarning MuteFor(MonitorFinding f) =>
+        new() { Key = f.Key, Kinds = f.Kinds?.ToList(), Level = f.Level, Title = f.Title, MutedUtc = DateTime.UtcNow };
+
     /// <summary>Evaluate, persist the report for the dashboard and send alerts for new / escalated / overdue findings.</summary>
-    public async Task<MonitorReport> RunAndAlertAsync(CancellationToken ct = default)
+    public async Task<MonitorReport> RunAndAlertAsync(CancellationToken ct = default) =>
+        await AlertAsync(await EvaluateAsync(checkTasks: true, ct: ct));
+
+    /// <summary>Persists a report and sends alerts for its new / escalated / overdue findings, and for resolved ones.</summary>
+    public async Task<MonitorReport> AlertAsync(MonitorReport report)
     {
-        var report = await EvaluateAsync(checkTasks: true, ct: ct);
         Json.WriteAtomic(_paths.MonitorReportFile, report);
 
         var state = Json.TryRead<AlertState>(_paths.AlertsFile) ?? new AlertState();
@@ -176,6 +235,8 @@ public sealed class MonitorService
         {
             var old = state.Active[key];
             state.Active.Remove(key);
+            // Turned off by the user: it isn't resolved, so don't say so.
+            if (report.Muted.Any(f => f.Key == key)) continue;
             if (old.Level >= NotifyLevel.Warning)
                 await notifier.PublishAsync(new AppEvent { Level = NotifyLevel.Success, Title = "Resolved: " + old.Title, Message = "This issue is no longer detected." });
         }

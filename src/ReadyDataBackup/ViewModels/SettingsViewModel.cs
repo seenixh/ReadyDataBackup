@@ -51,6 +51,7 @@ public sealed partial class SettingsViewModel : PageViewModel
         InitCompanions();
         InitMove();
         InitLogs();
+        InitWarnings();
     }
 
     public override string Title => "Settings";
@@ -63,7 +64,7 @@ public sealed partial class SettingsViewModel : PageViewModel
     public WebhookKind[] WebhookKinds { get; } = Enum.GetValues<WebhookKind>();
 
     public ObservableCollection<ScheduledTaskInfo> Tasks { get; } = new();
-    public ObservableCollection<ScheduledTaskInfo> LegacyTasks { get; } = new();
+    public ObservableCollection<LegacyTaskItem> LegacyTasks { get; } = new();
     public bool HasLegacyTasks => LegacyTasks.Count > 0;
     public string Status { get => _status; set => Set(ref _status, value); }
     public bool IsBusy { get => _busy; private set => Set(ref _busy, value); }
@@ -407,7 +408,9 @@ public sealed partial class SettingsViewModel : PageViewModel
             var keepEmailPassword = c.Notifications.Email.ProtectedPassword;
             c.Notifications = Json.Clone(draft.Notifications);
             c.Notifications.Email.ProtectedPassword = emailPassword ?? keepEmailPassword;
+            var muted = c.Monitor.Muted; // turned on and off as you go, not with Save
             c.Monitor = Json.Clone(draft.Monitor);
+            c.Monitor.Muted = muted;
             // The theme and "Check for updates automatically" are saved as soon as they're changed.
             var theme = c.General.Theme;
             var checkForUpdates = c.General.CheckForUpdates;
@@ -474,7 +477,8 @@ public sealed partial class SettingsViewModel : PageViewModel
         IsBusy = true;
         try
         {
-            var (ours, legacy) = await Task.Run(() => (TaskSchedulerService.ListOurTasks(), TaskSchedulerService.FindLegacyRobocopyTasks()));
+            var jobs = _s.Config.Jobs;
+            var (ours, legacy) = await Task.Run(() => (TaskSchedulerService.ListOurTasks(), DescribeLegacy(LegacyCoverage.LegacyTasks(refresh: true), jobs)));
             Tasks.Clear();
             foreach (var t in ours) Tasks.Add(t);
             LegacyTasks.Clear();
@@ -513,11 +517,17 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     private async Task DisableLegacyAsync(object? parameter)
     {
-        if (parameter is not ScheduledTaskInfo t) return;
-        if (!Dialogs.Confirm($"Disable the scheduled task '{t.Path}'?\n\nAction: {t.Action}\n\nIt is only disabled, not deleted — you can re-enable it in Task Scheduler.")) return;
+        if (parameter is not LegacyTaskItem t) return;
+        var gap = t.Uncovered.Count == 0 ? "" :
+            $"\n\nNo job here backs up {string.Join(" or ", t.Uncovered)} yet, so once this task is disabled, {(t.Uncovered.Count == 1 ? "it isn't" : "they aren't")} backed up at all. " +
+            "Import the task's script on the Jobs page and save the job first.";
+        if (!Dialogs.Confirm($"Disable the scheduled task '{t.Path}'?{gap}\n\nAction: {t.Action}\n\nIt is only disabled, not deleted — you can re-enable it in Task Scheduler.")) return;
         try
         {
             await Task.Run(() => TaskSchedulerService.SetEnabled(t.Path, false));
+            LegacyCoverage.Invalidate();
+            EngineLog.Info($"Old robocopy task '{t.Path}' disabled from the desktop app" +
+                           (t.Uncovered.Count > 0 ? $"; no job backs up {string.Join(", ", t.Uncovered)}" : ""));
             Status = $"Disabled '{t.Path}'.";
         }
         catch (Exception ex) { Status = $"Could not disable '{t.Path}': {ex.Message}"; }

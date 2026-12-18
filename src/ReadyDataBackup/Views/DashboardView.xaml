@@ -112,6 +112,7 @@
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition />
+                                        <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <TextBlock x:Name="Icon" Text="&#xE7BA;" Style="{StaticResource IconText}" VerticalAlignment="Top" Margin="0,2,0,0"
                                                Foreground="{DynamicResource SystemFillColorCautionBrush}" />
@@ -119,6 +120,13 @@
                                         <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
                                         <TextBlock Text="{Binding Message}" TextWrapping="Wrap" FontSize="12" Margin="0,3,0,0" />
                                     </StackPanel>
+                                    <Button Grid.Column="2" VerticalAlignment="Top" Margin="12,0,0,0" Padding="10,4"
+                                            ToolTip="Turn off this warning (Settings › Health monitor turns it back on)"
+                                            AutomationProperties.Name="{Binding Title, StringFormat=Turn off this warning: {0}}"
+                                            Command="{Binding DataContext.MuteFindingCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}">
+                                        <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource BtnIcon}" Text="&#xE7ED;" /><TextBlock Text="Turn off" /></StackPanel>
+                                    </Button>
                                 </Grid>
                             </Border>
                             <DataTemplate.Triggers>

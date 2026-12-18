@@ -42,6 +42,8 @@ public sealed class AppPaths
     public string EventsFile => Path.Combine(Root, "events.jsonl");
     public string AlertsFile => Path.Combine(StateDir, "alerts.json");
     public string MonitorReportFile => Path.Combine(StateDir, "monitor.json");
+    /// <summary>Jobs added or changed in the desktop app but not saved yet.</summary>
+    public string JobDraftsFile => Path.Combine(StateDir, "job-drafts.json");
 
     public string JobStateFile(string jobId) => Path.Combine(StateDir, $"job-{jobId}.json");
     public string LiveStatusFile(string jobId) => Path.Combine(StatusDir, $"job-{jobId}.json");

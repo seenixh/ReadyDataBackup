@@ -68,6 +68,10 @@ public static partial class Program
             ("Move: telling the other PCs", MoveTellOtherPcs),
             ("Logs: personal details are masked", LogMasking),
             ("Logs: Save logs file", LogBundleFile),
+            ("Safeguards: the log of job changes", JobChangeLog),
+            ("Safeguards: unsaved jobs are kept and reported", UnsavedJobs),
+            ("Safeguards: drives the old tasks backed up", OldTaskCoverage),
+            ("Safeguards: turning a warning off", TurnedOffWarnings),
         };
 
         foreach (var (name, body) in tests)

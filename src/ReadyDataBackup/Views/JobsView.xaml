@@ -25,19 +25,31 @@
         <DockPanel Margin="28,28,12,24">
             <TextBlock DockPanel.Dock="Top" Text="Jobs" Style="{StaticResource PageTitle}" />
             <WrapPanel DockPanel.Dock="Top" Margin="0,18,0,12">
-                <Button Command="{Binding NewCommand}" Margin="0,0,6,6">
+                <Button Command="{Binding NewCommand}" Margin="0,0,6,6" AutomationProperties.Name="New job">
                     <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource BtnIcon}" Text="&#xE710;" /><TextBlock Text="New" /></StackPanel>
                 </Button>
-                <Button Command="{Binding ImportCommand}" Margin="0,0,6,6" ToolTip="Create jobs from robocopy .bat / .cmd scripts">
+                <Button Command="{Binding ImportCommand}" Margin="0,0,6,6" AutomationProperties.Name="Import robocopy scripts" ToolTip="Create jobs from robocopy .bat / .cmd scripts">
                     <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource BtnIcon}" Text="&#xE8B5;" /><TextBlock Text="Import" /></StackPanel>
                 </Button>
-                <Button Command="{Binding DuplicateCommand}" Margin="0,0,6,6" Padding="10,6" ToolTip="Duplicate">
+                <Button Command="{Binding DuplicateCommand}" Margin="0,0,6,6" Padding="10,6" ToolTip="Duplicate" AutomationProperties.Name="Duplicate job">
                     <TextBlock Style="{StaticResource BtnIcon}" Margin="0" Text="&#xE8C8;" />
                 </Button>
-                <Button Command="{Binding DeleteCommand}" Margin="0,0,6,6" Padding="10,6" ToolTip="Delete job (backup data is kept)">
+                <Button Command="{Binding DeleteCommand}" Margin="0,0,6,6" Padding="10,6" ToolTip="Delete job (backup data is kept)" AutomationProperties.Name="Delete job">
                     <TextBlock Style="{StaticResource BtnIcon}" Margin="0" Text="&#xE74D;" />
                 </Button>
             </WrapPanel>
+            <!-- Jobs that were added, imported or changed but not saved: they don't run yet. -->
+            <Border DockPanel.Dock="Top" CornerRadius="6" Padding="12,10" Margin="0,0,0,12"
+                    Background="{DynamicResource SystemFillColorCautionBackgroundBrush}"
+                    Visibility="{Binding HasUnsaved, Converter={StaticResource BoolVis}}">
+                <StackPanel>
+                    <TextBlock Text="{Binding UnsavedText}" TextWrapping="Wrap" />
+                    <Button Command="{Binding SaveAllCommand}" Margin="0,8,0,0" HorizontalAlignment="Left" AutomationProperties.Name="Save all"
+                            Visibility="{Binding CanSaveAll, Converter={StaticResource BoolVis}}">
+                        <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource BtnIcon}" Text="&#xE74E;" /><TextBlock Text="Save all" /></StackPanel>
+                    </Button>
+                </StackPanel>
+            </Border>
             <Grid>
                 <TextBlock Text="No jobs yet. Click New, or Import to convert your robocopy scripts." Style="{StaticResource Caption}" Margin="4,8"
                            Visibility="{Binding HasJobs, Converter={StaticResource BoolVisInv}}" />
@@ -66,10 +78,10 @@
             <Border Padding="24,26,36,12">
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button Command="{Binding RevertCommand}" Margin="0,0,8,0">
+                        <Button Command="{Binding RevertCommand}" Margin="0,0,8,0" AutomationProperties.Name="Discard changes">
                             <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource BtnIcon}" Text="&#xE7A7;" /><TextBlock Text="Discard changes" /></StackPanel>
                         </Button>
-                        <Button Command="{Binding SaveCommand}" Style="{DynamicResource AccentButtonStyle}">
+                        <Button Command="{Binding SaveCommand}" Style="{DynamicResource AccentButtonStyle}" AutomationProperties.Name="Save">
                             <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource BtnIcon}" Text="&#xE74E;" /><TextBlock Text="Save" /></StackPanel>
                         </Button>
                     </StackPanel>

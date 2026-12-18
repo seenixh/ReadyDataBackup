@@ -29,13 +29,33 @@ public sealed class ConfigStore
     public void Save(AppConfig config)
     {
         _paths.EnsureCreated();
+        List<BackupJob>? before = [];
         if (File.Exists(_paths.ConfigFile))
         {
+            before = ReadJobs();
             try { File.Copy(_paths.ConfigFile, _paths.ConfigFile + ".bak", overwrite: true); }
             catch (IOException) { /* best effort */ }
             SettingsTransfer.DailyCopy(_paths);
         }
         Json.WriteAtomic(_paths.ConfigFile, config);
+        LogJobChanges(before, config.Jobs);
+    }
+
+    private List<BackupJob>? ReadJobs()
+    {
+        try { return Json.TryRead<AppConfig>(_paths.ConfigFile) is { } old ? Normalize(old).Jobs : null; }
+        catch (Exception) { return null; }
+    }
+
+    /// <summary>Every job added, changed or deleted goes in the log, whichever app or page did it.</summary>
+    private static void LogJobChanges(List<BackupJob>? before, List<BackupJob> after)
+    {
+        if (before == null) return;
+        try
+        {
+            foreach (var line in JobChanges.Describe(before, after)) Util.EngineLog.Info(line);
+        }
+        catch (Exception ex) { Util.EngineLog.Warn("Couldn't describe the job changes: " + ex.Message); }
     }
 
     /// <summary>
@@ -83,6 +103,7 @@ public sealed class ConfigStore
         cfg.Notifications.Email ??= new();
         cfg.Notifications.Webhook ??= new();
         cfg.Monitor ??= new();
+        cfg.Monitor.Muted ??= new();
         cfg.General ??= new();
         cfg.Remote ??= new();
         cfg.Companions ??= new();

@@ -67,6 +67,11 @@ internal static class UiEntry
         };
         tray.ExitRequested += () =>
         {
+            if (vm.Jobs.HasUnsaved)
+            {
+                window.BringToFront();
+                if (!vm.ConfirmClose()) return;
+            }
             exiting = true;
             window.ReallyClosing = true;
             window.Close();
@@ -78,10 +83,18 @@ internal static class UiEntry
             if (services.Config.General.Theme != ThemeManager.Current) ThemeManager.Apply(services.Config.General.Theme);
             vm.Updates.Model.SettingsChanged();
         };
+        window.ConfirmClose = vm.ConfirmClose;
         window.Closed += (_, _) => { exiting = true; app.Shutdown(); };
+        // Unsaved jobs are kept for next time, also when Windows signs out or restarts.
+        app.SessionEnding += (_, _) =>
+        {
+            window.ReallyClosing = true; // no questions while Windows shuts down
+            vm.Jobs.PersistDrafts();
+        };
         // Download and install: Setup has started and asks the app to close; it opens it again when it's done.
         vm.Updates.Model.ExitRequested += () =>
         {
+            vm.Jobs.PersistDrafts();
             exiting = true;
             window.ReallyClosing = true;
             window.Close();
@@ -108,6 +121,7 @@ internal static class UiEntry
         vm.Updates.Model.Start(restartedBySetup: afterUpdate);
         var code = app.Run();
         vm.Stop();
+        vm.Jobs.PersistDrafts();
         tray.Dispose();
         return code;
     }
