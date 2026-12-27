@@ -110,7 +110,7 @@ public static class Secret
 
 /// <summary>
 /// The companion's log (client\companion.log, 1 MB, then companion.log.old). Personal details are masked as each line
-/// is written (<see cref="ReadyDataBackup.Core.Util.PrivacyMask"/>); Save logs puts it in one file for a problem report.
+/// is written (<see cref="ReadyDataBackup.Core.Util.PrivacyMask"/>); Save logs puts it in one file.
 /// </summary>
 public static class Log
 {

@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Windows.Input;
 using Microsoft.Win32;
 using ReadyDataBackup.Core.Storage;
@@ -7,7 +6,7 @@ using ReadyDataBackup.Infrastructure;
 
 namespace ReadyDataBackup.ViewModels;
 
-/// <summary>Settings › Logs and problem reports.</summary>
+/// <summary>Settings › Logs.</summary>
 public sealed partial class SettingsViewModel
 {
     private bool _savingLogs;
@@ -19,7 +18,7 @@ public sealed partial class SettingsViewModel
         SaveLogsCommand = new AsyncCommand(SaveLogsAsync, () => !_savingLogs);
     }
 
-    /// <summary>Saves the logs and what a report needs to one zip file, with personal details masked, and says where.</summary>
+    /// <summary>Asks where to save the logs, saves them there as one zip file (personal details masked) and says where it went.</summary>
     private async Task SaveLogsAsync()
     {
         var dlg = new SaveFileDialog
@@ -46,9 +45,7 @@ public sealed partial class SettingsViewModel
                     drives == null ? [] : [("drives.json", Json.Serialize(drives))]),
             }, file));
             Status = $"Logs saved to {file}";
-            if (Dialogs.Confirm($"The logs were saved to:\n\n{file}\n\nPersonal details (names, user names, e-mail and IP addresses, home folders) are masked, " +
-                                "and there are no passwords or backed-up files in it. Attach it to your problem report.\n\nShow the file in File Explorer?", "Save logs"))
-                Process.Start(new ProcessStartInfo("explorer.exe") { ArgumentList = { "/select," + file }, UseShellExecute = false })?.Dispose();
+            Dialogs.Info($"The logs were saved to:\n\n{file}");
         }
         catch (Exception ex)
         {

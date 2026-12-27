@@ -12,7 +12,7 @@ public partial class App : Application
         DispatcherUnhandledException += (_, e) =>
         {
             Log.Write("Unhandled UI error: " + e.Exception);
-            MessageBox.Show(e.Exception.Message + "\n\nThis was written to the log. To report it, use About › Save logs…",
+            MessageBox.Show(e.Exception.Message + "\n\nThis was written to the log. To save the log to a file, use About › Save logs…",
                 "Ready Data Backup Companion", MessageBoxButton.OK, MessageBoxImage.Error);
             e.Handled = true;
         };

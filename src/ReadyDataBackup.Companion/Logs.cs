@@ -6,7 +6,7 @@ using ReadyDataBackup.Core.Util;
 namespace ReadyDataBackup.Companion;
 
 /// <summary>
-/// "Save logs": the companion's log and what a problem report needs, in one text file, with personal details masked
+/// "Save logs": the companion's log, its version and the Windows version in one text file, with personal details masked
 /// (<see cref="PrivacyMask"/>, shared with the app).
 /// </summary>
 public static partial class CompanionLogs

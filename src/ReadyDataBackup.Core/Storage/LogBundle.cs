@@ -22,7 +22,7 @@ public sealed class LogBundleOptions
 }
 
 /// <summary>
-/// "Save logs": everything a problem report needs in one zip file, from the desktop app and the web dashboard.
+/// "Save logs": the logs and what is needed to understand them in one zip file, from the desktop app and the web dashboard.
 /// Personal details are masked (<see cref="PrivacyMask"/>), file names from backup runs are left out, and there are no
 /// passwords, password hashes, tokens, certificates or sign-in sessions.
 /// </summary>

@@ -122,7 +122,7 @@ public sealed class Shell
         if (owner != null ? dlg.ShowDialog(owner) == true : dlg.ShowDialog() == true) OpenAdd(dlg.FileNames);
     }
 
-    /// <summary>Save logs…: one text file for a problem report, then says where it is.</summary>
+    /// <summary>Save logs…: asks where to save the log, saves it there as one text file and says where it went.</summary>
     public void SaveLogs(Window? owner)
     {
         var dlg = new Microsoft.Win32.SaveFileDialog
@@ -136,11 +136,7 @@ public sealed class Shell
         try
         {
             CompanionLogs.Save(dlg.FileName, Model);
-            var show = MessageBox.Show($"The logs were saved to:\n\n{dlg.FileName}\n\nPersonal details (names, user names, e-mail and IP addresses, home folders) are masked, " +
-                                       "and there are no passwords or backed-up files in it. Attach it to your problem report.\n\nShow the file in File Explorer?",
-                CompanionLogs.Program, MessageBoxButton.YesNo, MessageBoxImage.Information);
-            if (show == MessageBoxResult.Yes)
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe") { ArgumentList = { "/select," + dlg.FileName }, UseShellExecute = false })?.Dispose();
+            MessageBox.Show($"The logs were saved to:\n\n{dlg.FileName}", CompanionLogs.Program, MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex)
         {

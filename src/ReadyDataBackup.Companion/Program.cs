@@ -82,7 +82,7 @@ public static class Program
         {
             Log.Write($"Unhandled ({mode}): {ex}");
             if (mode is not ("--apply" or "--tray"))
-                MessageBox.Show(ex.Message + "\n\nThis was written to the log. To report it, open Ready Data Backup Companion again and use About › Save logs…",
+                MessageBox.Show(ex.Message + "\n\nThis was written to the log. To save the log to a file, open Ready Data Backup Companion again and use About › Save logs…",
                     "Ready Data Backup Companion", MessageBoxButton.OK, MessageBoxImage.Error);
             return 1;
         }

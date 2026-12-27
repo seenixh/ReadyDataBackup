@@ -706,12 +706,12 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Logs and problem reports -->
+                <!-- Logs -->
                 <Border Style="{StaticResource SectionCard}">
                     <StackPanel>
-                        <TextBlock Text="Logs and problem reports" Style="{StaticResource CardTitle}" />
+                        <TextBlock Text="Logs" Style="{StaticResource CardTitle}" />
                         <TextBlock Style="{StaticResource Caption}"
-                                   Text="Every part of Ready Data Backup writes what it does and any problems to a log. To report a problem, save the logs to one file and attach it. Names, user names, e-mail and IP addresses and home folders are masked in the logs, and the file holds no passwords or backed-up files." />
+                                   Text="Every part of Ready Data Backup writes what it does and any problems to a log. Save logs puts them in one file, where you choose. Names, user names, e-mail and IP addresses and home folders are masked in the logs, and the file holds no passwords or backed-up files." />
                         <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
                             <Button Command="{Binding SaveLogsCommand}" Margin="0,0,8,0" AutomationProperties.Name="Save logs…">
                                 <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource BtnIcon}" Text="&#xE74E;" /><TextBlock Text="Save logs…" /></StackPanel>
