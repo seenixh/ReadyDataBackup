@@ -39,6 +39,7 @@ public static class Screenshots
             var shell = new Shell(app, model);
             await Capture(new MainWindow(shell), Path.Combine(dir, $"companion-{name}-main.png"));
             await Capture(new AddWindow(shell, DemoCandidates()), Path.Combine(dir, $"companion-{name}-add.png"));
+            await Capture(new AddWindow(shell, DemoOverlaps()), Path.Combine(dir, $"companion-{name}-add-twice.png"));
             model.UseDemoUnpaired();
             await Capture(new MainWindow(shell), Path.Combine(dir, $"companion-{name}-connect.png"));
         }
@@ -52,6 +53,13 @@ public static class Screenshots
         new() { Path = @"D:\Paperwork\Taxes", Files = ["2025 return.pdf", "receipts.xlsx"], Kind = "Files", Name = "Taxes (files)", Selected = true,
                 Note = "Only these files. To back up everything in the folder, right-click the folder instead." },
         new() { Path = @"C:\Windows\System32", Kind = "Folder", Name = "System32", Problem = "Windows' own folders can't be shared for backup. Choose your own folders instead." },
+    ];
+
+    private static List<Candidate> DemoOverlaps() =>
+    [
+        new() { Path = @"C:\Users\Ann\Documents\Recipes", Kind = "Folder", Name = "Recipes", Selected = true },
+        new() { Path = @"C:\Users\Ann\AppData\Roaming", Kind = "Folder", Name = "Roaming", Selected = true },
+        new() { Path = @"D:\Photos", Kind = "Folder", Name = "Photos", Selected = true },
     ];
 
     private static async Task Capture(Window w, string file)

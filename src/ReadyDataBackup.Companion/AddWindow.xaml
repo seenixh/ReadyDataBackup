@@ -27,7 +27,8 @@
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition />
                                 </Grid.ColumnDefinitions>
-                                <CheckBox IsChecked="{Binding Selected}" IsEnabled="{Binding CanSelect}" VerticalAlignment="Top" Margin="0,4,4,0" MinWidth="0" />
+                                <CheckBox IsChecked="{Binding Selected}" IsEnabled="{Binding CanSelect}" VerticalAlignment="Top" Margin="0,4,4,0" MinWidth="0"
+                                          AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Warning}" />
                                 <StackPanel Grid.Column="1">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
@@ -42,6 +43,13 @@
                                     </Grid>
                                     <TextBlock Text="{Binding What}" Style="{StaticResource Caption}" Margin="0,6,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding What}" />
                                     <TextBlock Text="{Binding Note}" Style="{StaticResource Caption}" Margin="0,2,0,0" Visibility="{Binding Note, Converter={StaticResource HasVis}}" />
+                                    <Border Margin="0,8,0,0" Padding="10,7" CornerRadius="6" Background="{DynamicResource SystemFillColorCautionBackgroundBrush}"
+                                            Visibility="{Binding Warning, Converter={StaticResource HasVis}}">
+                                        <DockPanel>
+                                            <TextBlock Text="&#xE7BA;" FontFamily="{StaticResource IconFont}" Foreground="{DynamicResource SystemFillColorCautionBrush}" Margin="0,1,8,0" />
+                                            <TextBlock Text="{Binding Warning}" TextWrapping="Wrap" FontSize="12" />
+                                        </DockPanel>
+                                    </Border>
                                     <TextBlock Text="{Binding Problem}" TextWrapping="Wrap" FontSize="12" Margin="0,4,0,0"
                                                Foreground="{DynamicResource SystemFillColorCriticalBrush}" Visibility="{Binding Problem, Converter={StaticResource HasVis}}" />
                                 </StackPanel>

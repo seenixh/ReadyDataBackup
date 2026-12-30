@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows;
@@ -20,6 +21,10 @@ public partial class AddWindow : Window, INotifyPropertyChanged
         IntroText.Text = $"Choose what to back up from {Environment.MachineName} to {Model.ServerName}. " +
                          $"{Model.ServerName} copies it every day while this PC is on, and keeps earlier versions of changed files.";
         Merge(candidates);
+        // The list of backups may arrive or change while the window is open.
+        NotifyCollectionChangedEventHandler refresh = (_, _) => FindOverlaps();
+        Model.Items.CollectionChanged += refresh;
+        Closed += (_, _) => Model.Items.CollectionChanged -= refresh;
     }
 
     public CompanionModel Model { get; }
@@ -32,6 +37,7 @@ public partial class AddWindow : Window, INotifyPropertyChanged
     /// <summary>More right-clicks while the window is open add to the list.</summary>
     public void Merge(IEnumerable<Candidate> candidates)
     {
+        var added = new List<Candidate>();
         foreach (var c in candidates)
         {
             if (Items.Any(i => SamePath(i.Path, c.Path) && i.Files.SequenceEqual(c.Files, StringComparer.OrdinalIgnoreCase))) continue;
@@ -45,6 +51,25 @@ public partial class AddWindow : Window, INotifyPropertyChanged
                 if (existing.Status.Files.Count == 0) c.Name = existing.Name;
             }
             Items.Add(c);
+            added.Add(c);
+        }
+        FindOverlaps();
+        // Already backed up as part of another folder: a second copy only when it's asked for.
+        foreach (var c in added.Where(c => c.Covered)) c.Selected = false;
+        foreach (var c in added)
+            c.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(Candidate.Selected) or nameof(Candidate.Name)) FindOverlaps(); };
+        FindOverlaps();
+    }
+
+    /// <summary>Says which items would be stored twice, for what is ticked now.</summary>
+    private void FindOverlaps()
+    {
+        var backedUp = Model.Items.Where(i => i.Enabled).Select(i => new BackupScope(i.Name, i.Status.LocalPath, i.Status.Files)).ToList();
+        foreach (var c in Items.Where(c => c.CanSelect))
+        {
+            var found = Overlaps.Find(c.Scope, backedUp, Items.Where(o => o != c && o.Selected).Select(o => o.Scope), Model.ServerName);
+            c.Covered = found.Covered;
+            c.Warning = found.Warning;
         }
     }
 
@@ -56,7 +81,9 @@ public partial class AddWindow : Window, INotifyPropertyChanged
         var chosen = Items.Where(i => i.Selected).ToList();
         if (chosen.Count == 0)
         {
-            Error = "Tick at least one item to back up.";
+            Error = Items.Any(i => i.CanSelect) && Items.Where(i => i.CanSelect).All(i => i.Covered)
+                ? "Nothing is ticked, because this is already backed up. Tick it if you want a second copy, or click Cancel."
+                : "Tick at least one item to back up.";
             return;
         }
         foreach (var c in chosen.Where(c => string.IsNullOrWhiteSpace(c.Name))) c.Name = Candidates.FolderName(c.Path);

@@ -60,6 +60,7 @@ public static partial class Program
             ("Core: pause, config update, job status", PauseAndConfig),
             ("Core: settings export and import", SettingsExportImport),
             ("Companion: network jobs, catch-up, destination rules", CompanionJobRules),
+            ("Companion: folders that are already backed up", CompanionOverlaps),
             ("Updates: GitHub release parsing and version checks", UpdateParsing),
             ("Updates: notes, remembered state and installer checks", UpdateStateAndNotes),
             ("Move: file, passphrase and passwords", MoveFile),

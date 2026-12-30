@@ -9,4 +9,9 @@
     <ProjectReference Include="..\..\src\ReadyDataBackup.Core\ReadyDataBackup.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- From the companion, which the tests can't reference. -->
+    <Compile Include="..\..\src\ReadyDataBackup.Companion\Overlaps.cs" Link="Overlaps.cs" />
+  </ItemGroup>
+
 </Project>

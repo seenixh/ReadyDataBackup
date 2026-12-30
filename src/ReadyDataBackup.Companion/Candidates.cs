@@ -10,12 +10,17 @@ public sealed class Candidate : System.ComponentModel.INotifyPropertyChanged
 {
     private bool _selected;
     private string _name = "";
+    private string? _warning;
 
     public string Path { get; init; } = "";
     public List<string> Files { get; init; } = new();
     public string Kind { get; init; } = "";
     public string? Note { get; set; }
     public string? Problem { get; init; }
+    /// <summary>It would be stored twice (see <see cref="Overlaps"/>).</summary>
+    public string? Warning { get => _warning; set { if (_warning == value) return; _warning = value; PropertyChanged?.Invoke(this, new(nameof(Warning))); } }
+    /// <summary>It is already backed up as part of another folder.</summary>
+    public bool Covered { get; set; }
     public bool CanSelect => Problem == null;
     public bool Selected { get => _selected && CanSelect; set { _selected = value; PropertyChanged?.Invoke(this, new(nameof(Selected))); } }
     public string Name { get => _name; set { _name = value; PropertyChanged?.Invoke(this, new(nameof(Name))); } }
@@ -24,6 +29,8 @@ public sealed class Candidate : System.ComponentModel.INotifyPropertyChanged
         : $"{Files.Count} files in {Path}";
 
     public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+
+    public BackupScope Scope => new(string.IsNullOrWhiteSpace(Name) ? Candidates.FolderName(Path) : Name.Trim(), Path, Files);
 
     public AddSpec ToSpec() => new() { Name = Name.Trim(), Path = Path, Files = Files.ToList() };
 }
