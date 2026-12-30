@@ -68,10 +68,12 @@ public static partial class Program
             ("Move: telling the other PCs", MoveTellOtherPcs),
             ("Logs: personal details are masked", LogMasking),
             ("Logs: Save logs file", LogBundleFile),
+            ("Logs: the Diagnostics page's log", LogViewing),
             ("Safeguards: the log of job changes", JobChangeLog),
             ("Safeguards: unsaved jobs are kept and reported", UnsavedJobs),
             ("Safeguards: drives the old tasks backed up", OldTaskCoverage),
             ("Safeguards: turning a warning off", TurnedOffWarnings),
+            ("Safeguards: warnings that come and go", WarningsThatComeAndGo),
         };
 
         foreach (var (name, body) in tests)
@@ -696,6 +698,7 @@ public static partial class Program
         ControlFiles.RequestCancel(s.Paths, s.Job.Id);
         var r = await runTask;
         Check(r.Outcome == RunOutcome.Cancelled, "outcome Cancelled");
+        Check(r.Summary == "Cancelled by user. The files copied so far are kept; the next run copies the rest.", "says what happens to the rest: " + r.Summary);
         Check(DateTime.UtcNow - started < TimeSpan.FromSeconds(20), "stopped promptly (robocopy would have retried for 60s)");
         Check(!File.Exists(s.Paths.CancelFile(s.Job.Id)), "cancel signal consumed");
     }

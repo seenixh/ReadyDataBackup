@@ -216,7 +216,9 @@ public static class CompanionJobs
             try
             {
                 JobControl.Start(paths, job, RunTrigger.Scheduled, exePath);
-                EngineLog.Info($"'{job.Name}': {job.Network!.Computer} is back on the network; running the backup it missed");
+                EngineLog.Info(state.LastRunUtc == null
+                    ? $"'{job.Name}': running its first backup"
+                    : $"'{job.Name}': {job.Network!.Computer} is back on the network; running the backup it missed");
                 started.Add(job);
             }
             catch (Exception ex)

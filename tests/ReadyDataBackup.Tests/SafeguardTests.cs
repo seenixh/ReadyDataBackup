@@ -133,36 +133,36 @@ public static partial class Program
         var paths = SafeguardPaths("muted");
         var config = new AppConfig();
         var settings = config.Monitor;
-        var disk = new DiskHealth { Number = 1, Name = "WD Elements", Serial = "2PH7D1HJ", Health = "Healthy", Operational = "OK", Temperature = 56, Letters = ["E", "F"] };
+        var disk = new DiskHealth { Number = 1, Name = "WD Elements", Serial = "9ZZ1TEST", Health = "Healthy", Operational = "OK", Temperature = 56, Letters = ["E", "F"] };
         DriveHealthService.Assess(disk, settings);
         var drives = new DriveHealthReport { Disks = [disk] };
         var service = new MonitorService(config, paths);
 
         var report = await service.EvaluateAsync(checkTasks: false, drives);
-        var hot = report.Findings.SingleOrDefault(f => f.Key == "disk:2PH7D1HJ");
+        var hot = report.Findings.SingleOrDefault(f => f.Key == "disk:9ZZ1TEST");
         Check(hot != null && hot.Kinds!.SequenceEqual(["hot"]) && hot.Level == NotifyLevel.Warning, "a hot disk is a warning of kind hot");
         await service.AlertAsync(report);
-        Check(Json.TryRead<AlertState>(paths.AlertsFile)!.Active.ContainsKey("disk:2PH7D1HJ"), "the warning was sent");
+        Check(Json.TryRead<AlertState>(paths.AlertsFile)!.Active.ContainsKey("disk:9ZZ1TEST"), "the warning was sent");
 
         config.Monitor.Muted.Add(MonitorService.MuteFor(hot!));
         report = await service.EvaluateAsync(checkTasks: false, drives);
-        Check(report.Findings.All(f => f.Key != "disk:2PH7D1HJ") && report.Muted.Any(f => f.Key == "disk:2PH7D1HJ"), "turned off: not shown");
+        Check(report.Findings.All(f => f.Key != "disk:9ZZ1TEST") && report.Muted.Any(f => f.Key == "disk:9ZZ1TEST"), "turned off: not shown");
         var eventsBefore = new HistoryStore(paths).ReadEvents(100).Count;
         await service.AlertAsync(report);
         var events = new HistoryStore(paths).ReadEvents(100);
-        Check(events.Count == eventsBefore && !Json.TryRead<AlertState>(paths.AlertsFile)!.Active.ContainsKey("disk:2PH7D1HJ"),
+        Check(events.Count == eventsBefore && !Json.TryRead<AlertState>(paths.AlertsFile)!.Active.ContainsKey("disk:9ZZ1TEST"),
             "turned off: no 'Resolved' message, since it isn't resolved");
 
         disk.ReallocatedSectors = 8;
         DriveHealthService.Assess(disk, settings);
         report = await service.EvaluateAsync(checkTasks: false, drives);
-        Check(report.Findings.Any(f => f.Key == "disk:2PH7D1HJ"), "the same disk with a different problem shows again");
+        Check(report.Findings.Any(f => f.Key == "disk:9ZZ1TEST"), "the same disk with a different problem shows again");
 
         disk.ReallocatedSectors = null;
         disk.Health = "Unhealthy";
         DriveHealthService.Assess(disk, settings);
         report = await service.EvaluateAsync(checkTasks: false, drives);
-        Check(report.Findings.Any(f => f.Key == "disk:2PH7D1HJ" && f.Level == NotifyLevel.Error), "the disk getting worse shows again");
+        Check(report.Findings.Any(f => f.Key == "disk:9ZZ1TEST" && f.Level == NotifyLevel.Error), "the disk getting worse shows again");
 
         // Turned off in the config: the desktop app's Save settings and the web dashboard's keep the list.
         var store = new ConfigStore(paths);
@@ -170,5 +170,42 @@ public static partial class Program
         Check(store.Load().Monitor.Muted.Count == 1, "turned-off warnings are saved with the settings");
         File.WriteAllText(paths.ConfigFile, """{"Monitor":{"Enabled":true,"Muted":null}}""");
         Check(store.Load().Monitor.Muted is { Count: 0 }, "older settings files get an empty list");
+    }
+
+    private static async Task WarningsThatComeAndGo()
+    {
+        var paths = SafeguardPaths("comeandgo");
+        var config = new AppConfig();
+        var service = new MonitorService(config, paths);
+        var disk = new DiskHealth { Number = 1, Name = "WD Elements", Serial = "9ZZ1TEST", Health = "Healthy", Operational = "OK", Letters = ["E", "F"] };
+        var start = new DateTime(2026, 12, 2, 19, 7, 0, DateTimeKind.Utc);
+        IReadOnlyList<AppEvent> Events() => new HistoryStore(paths).ReadEvents(200);
+        async Task At(double hours, int temperature, string? error = null)
+        {
+            disk.Temperature = temperature;
+            DriveHealthService.Assess(disk, config.Monitor);
+            var drives = error == null ? new DriveHealthReport { Disks = [disk] } : new DriveHealthReport { Error = error };
+            await service.AlertAsync(await service.EvaluateAsync(checkTasks: false, drives), start.AddHours(hours));
+        }
+
+        await At(0, 56);
+        Check(Events().Count == 1, "a hot disk: one message");
+        for (var h = 1; h < 24; h++) await At(h, h % 2 == 0 ? 55 : 54);
+        Check(Events().Count == 1, $"up and down around the limit all day: nothing more ({Events().Count})");
+        await At(25, 55);
+        Check(Events().Count == 2 && Events().All(e => e.Level == NotifyLevel.Warning), "still hot a day later: one reminder");
+        await At(26, 54, "Drive health query timed out.");
+        await At(60, 54, "Drive health query timed out.");
+        Check(Events().Count == 2, "the drives can't be read: not called resolved");
+        await At(61, 50);
+        Check(Events().Count == 3 && Events().Count(e => e.Title.StartsWith("Resolved: ")) == 1, "below the limit for a day: resolved, once");
+
+        await At(62, 56);
+        disk.ReallocatedSectors = 8;
+        await At(63, 56);
+        Check(Events().Count == 5 && Events().Count(e => e.Message.Contains("8 reallocated sectors")) == 1, "another problem on a disk that is already hot is sent right away");
+        disk.ReallocatedSectors = null;
+        await At(64, 50);
+        Check(Events().Count == 6, "other problems are resolved as soon as they are gone");
     }
 }

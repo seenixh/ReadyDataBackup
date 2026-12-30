@@ -99,14 +99,15 @@ internal static class Headless
     public static int RunMonitor()
     {
         var paths = AppPaths.Default;
-        Prepare(paths, "monitor");
+        Prepare(paths, "monitor", logStart: false);
         try
         {
             var config = new ConfigStore(paths).Load();
             EngineLog.DebugEnabled = config.General.DebugLogging;
             if (!config.Monitor.Enabled) return 0;
             var report = new MonitorService(config, paths).RunAndAlertAsync().GetAwaiter().GetResult();
-            EngineLog.Info($"Monitor: {report.Findings.Count} finding(s)");
+            // What is new or resolved is in the log already; this runs every hour, so the rest is only for debug logging.
+            EngineLog.Debug($"Monitor: {report.Findings.Count} finding(s)");
             return report.Findings.Any(f => f.Level >= NotifyLevel.Error) ? 2 : report.Findings.Count > 0 ? 1 : 0;
         }
         catch (Exception ex)
@@ -220,10 +221,10 @@ internal static class Headless
         }
     }
 
-    internal static void Prepare(AppPaths paths, string role)
+    internal static void Prepare(AppPaths paths, string role, bool logStart = true)
     {
         paths.EnsureCreated();
-        EngineLog.Init(paths.LogsDir, role);
+        EngineLog.Init(paths.LogsDir, role, logStart);
         if (Elevation.IsElevated && !paths.TryHardenPermissions(out var err))
             EngineLog.Warn("Could not secure the data folder: " + err);
     }

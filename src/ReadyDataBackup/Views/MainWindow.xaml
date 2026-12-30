@@ -13,6 +13,7 @@
         <DataTemplate DataType="{x:Type vm:HistoryViewModel}"><v:HistoryView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:RestoreViewModel}"><v:RestoreView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:DrivesViewModel}"><v:DrivesView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:DiagnosticsViewModel}"><v:DiagnosticsView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:SettingsViewModel}"><v:SettingsView /></DataTemplate>
     </Window.Resources>
 

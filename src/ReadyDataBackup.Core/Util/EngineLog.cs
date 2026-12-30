@@ -19,17 +19,17 @@ public static partial class EngineLog
     [ThreadStatic] private static bool _learning;
     private static readonly object Gate = new();
 
-    /// <summary>Verbose logging (robocopy command lines, web requests, scheduler calls). Settings › General › Debug logging.</summary>
+    /// <summary>Verbose logging (robocopy command lines, web requests, scheduler calls). Turned on and off on the Diagnostics page.</summary>
     public static bool DebugEnabled { get; set; }
 
-    public static void Init(string logsDir, string role)
+    public static void Init(string logsDir, string role, bool logStart = true)
     {
         _dir = logsDir;
         _role = role;
         try { Directory.CreateDirectory(logsDir); } catch { /* ignore */ }
         try { _root = Path.GetDirectoryName(Path.GetFullPath(logsDir)); } catch { _root = null; }
         LearnNames();
-        Info("Started: " + SystemInfo.Describe("Ready Data Backup"));
+        if (logStart) Info("Started: " + SystemInfo.Describe("Ready Data Backup"));
     }
 
     /// <summary>Reads the names of paired PCs and accounts again, so new ones are masked too (every few minutes on its own).</summary>

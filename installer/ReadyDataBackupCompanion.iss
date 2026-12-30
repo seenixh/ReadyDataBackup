@@ -36,6 +36,8 @@
 #define ShellDll "ReadyDataBackupShell.dll"
 #define MenuPackage "ReadyDataBackupCompanion.msix"
 #define MenuPackageName "ReadyDataBackup.Companion"
+; The menu handler's class (Package\AppxManifest.xml). Windows runs it in a dllhost.exe with this ID on its command line.
+#define MenuClsid "2977ACCF-81D6-4A92-A590-9603235B5078"
 
 [Setup]
 #ifdef TestDir
@@ -146,7 +148,7 @@ Filename: "{app}\{#AppExe}"; Parameters: "--tray"; Flags: nowait runasoriginalus
 #ifndef TestDir
 [UninstallRun]
 ; Remove the Windows 11 menu entry (the identity package) for every user.
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Command ""Get-AppxPackage -AllUsers -Name {#MenuPackageName} | Remove-AppxPackage -AllUsers"""; Flags: runhidden waituntilterminated; RunOnceId: "RemoveMenuPackage"
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Command ""Get-CimInstance Win32_Process | Where-Object {{ $_.Name -eq 'dllhost.exe' -and $_.CommandLine -like '*{#MenuClsid}*' } | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; Get-AppxPackage -AllUsers -Name {#MenuPackageName} | Remove-AppxPackage -AllUsers"""; Flags: runhidden waituntilterminated; RunOnceId: "RemoveMenuPackage"
 ; Close every user's copy, then stop sharing, remove the backup account and firewall rule, and tell the server.
 Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM {#AppExe}"; Flags: runhidden waituntilterminated; RunOnceId: "StopCompanion"
 Filename: "{app}\{#AppExe}"; Parameters: "--cleanup"; Flags: runhidden waituntilterminated; RunOnceId: "CompanionCleanup"
@@ -292,8 +294,12 @@ begin
   Msix := ExpandConstant('{app}\{#MenuPackage}');
   if not IsWindows11 or not FileExists(Msix) or not FileExists(ExpandConstant('{app}\{#ShellDll}')) then exit;
   WizardForm.StatusLabel.Caption := 'Adding "{#VerbText}" to the right-click menu...';
+  // After the menu was used, Windows keeps its handler running for a while, and removing the package waits a minute and
+  // a half for it to close by itself: end it first (Windows starts it again when the menu is opened).
   // An earlier registration (same version, other folder) would otherwise be kept as it is: remove it first.
-  Command := 'try { Get-AppxPackage -Name ''{#MenuPackageName}'' | Remove-AppxPackage -ErrorAction SilentlyContinue } catch { }; ' +
+  Command := 'try { Get-CimInstance Win32_Process | Where-Object { $_.Name -eq ''dllhost.exe'' -and $_.CommandLine -like ''*{#MenuClsid}*'' } | ' +
+    'ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue } } catch { }; ' +
+    'try { Get-AppxPackage -Name ''{#MenuPackageName}'' | Remove-AppxPackage -ErrorAction SilentlyContinue } catch { }; ' +
     'try { Add-AppxPackage -Path ''' + Msix + ''' -ExternalLocation ''' + ExpandConstant('{app}') + ''' -AllowUnsigned ' +
     '-ForceApplicationShutdown -ForceUpdateFromAnyVersion -ErrorAction Stop; exit 0 } catch { $_.Exception.Message | Out-File -Encoding utf8 ''' +
     ExpandConstant('{tmp}\menu-package.txt') + '''; exit 1 }';

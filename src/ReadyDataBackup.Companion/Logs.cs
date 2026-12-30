@@ -64,7 +64,7 @@ public static partial class CompanionLogs
         sb.AppendLine("---");
         sb.AppendLine(log.Length == 0 ? "(the log is empty)" : log);
         sb.AppendLine();
-        sb.AppendLine("Personal details are masked: e-mail and IP addresses, user and account names, the names of this PC and the");
+        sb.AppendLine("Personal details are masked: e-mail and IP addresses, user and account names and IDs, the names of this PC and the");
         sb.AppendLine("backup server, and home folders (C:\\Users\\<user>) are replaced by tags such as <user> or <pc-1a2b>.");
         sb.AppendLine("The same name always gets the same tag. There are no passwords or backed-up files in here.");
 

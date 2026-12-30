@@ -4,7 +4,7 @@ namespace ReadyDataBackup.Core.Util;
 
 /// <summary>
 /// Tells <see cref="PrivacyMask"/> the names this program knows of other PCs and accounts (paired PCs, network shares,
-/// their accounts, the e-mail account), so log lines about them don't show the names. Reads the files directly:
+/// their accounts, the e-mail account) and the disks' serial numbers, so log lines about them don't show the names. Reads the files directly:
 /// it runs inside logging and must not log or fail.
 /// </summary>
 public static class LogNames
@@ -31,6 +31,9 @@ public static class LogNames
                         PrivacyMask.AddComputer(p[2..].Split('\\', '/')[0]);
             }
             PrivacyMask.AddAccount(Text(Get(Get(config, "Notifications"), "Email"), "Username"));
+
+            foreach (var disk in Items(Get(Read(Path.Combine(dataRoot, "state", "monitor.json")), "Drives"), "disks"))
+                PrivacyMask.AddSerial(Text(disk, "serial"));
 
             var moved = Read(Path.Combine(dataRoot, "state", "moved-to.json"));
             if (Text(moved, "Url") is { } url && Uri.TryCreate(url, UriKind.Absolute, out var u)) PrivacyMask.AddComputer(u.Host);

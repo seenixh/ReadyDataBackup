@@ -134,8 +134,9 @@ public static partial class LogBundle
         sb.AppendLine("events.jsonl      recent notifications");
         sb.AppendLine("tasks.json, environment.txt, and drives, health and web status where available");
         sb.AppendLine();
-        sb.AppendLine("Personal details are masked: e-mail and IP addresses, user and account names, the names of this PC");
-        sb.AppendLine("and the other PCs, and home folders (C:\\Users\\<user>) are replaced by tags such as <user> or <pc-1a2b>.");
+        sb.AppendLine("Personal details are masked: e-mail and IP addresses, user and account names and IDs, the names of this PC");
+        sb.AppendLine("and the other PCs, disk serial numbers and home folders (C:\\Users\\<user>) are replaced by tags such as <user>");
+        sb.AppendLine("or <pc-1a2b>.");
         sb.AppendLine("The same name always gets the same tag. The details of backup runs leave out the names of backed-up files.");
         sb.AppendLine("There are no passwords, password hashes, certificates, sign-in sessions or backed-up files in here.");
         return sb.ToString();

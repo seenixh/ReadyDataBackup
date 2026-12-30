@@ -39,6 +39,10 @@ public sealed class AlertEntry
     public string Title { get; set; } = "";
     public DateTime FirstSeenUtc { get; set; }
     public DateTime LastSentUtc { get; set; }
+    /// <summary>When a check last found it.</summary>
+    public DateTime LastDetectedUtc { get; set; }
+    /// <summary>For disks: what kinds of problems it was about (see <see cref="MonitorFinding.Kinds"/>).</summary>
+    public List<string>? Kinds { get; set; }
 }
 
 /// <summary>
@@ -205,23 +209,32 @@ public sealed class MonitorService
         await AlertAsync(await EvaluateAsync(checkTasks: true, ct: ct));
 
     /// <summary>Persists a report and sends alerts for its new / escalated / overdue findings, and for resolved ones.</summary>
-    public async Task<MonitorReport> AlertAsync(MonitorReport report)
+    public async Task<MonitorReport> AlertAsync(MonitorReport report, DateTime? nowUtc = null)
     {
         Json.WriteAtomic(_paths.MonitorReportFile, report);
 
         var state = Json.TryRead<AlertState>(_paths.AlertsFile) ?? new AlertState();
         var notifier = new Notifier(_config, _history);
-        var now = DateTime.UtcNow;
+        var now = nowUtc ?? DateTime.UtcNow;
         var remind = TimeSpan.FromHours(Math.Max(1, _config.Monitor.RemindAfterHours));
 
         foreach (var f in report.Findings)
         {
             var isNew = !state.Active.TryGetValue(f.Key, out var entry);
             entry ??= new AlertEntry { FirstSeenUtc = now };
-            var escalated = !isNew && f.Level > entry.Level;
+            // Worse, or a disk with another problem than the one already reported
+            var escalated = !isNew && (f.Level > entry.Level || entry.Kinds != null && f.Kinds?.Except(entry.Kinds).Any(k => k != "hot") == true);
             var due = now - entry.LastSentUtc > remind;
             entry.Level = f.Level;
             entry.Title = f.Title;
+            entry.Kinds = f.Kinds;
+            entry.LastDetectedUtc = now;
+            if (isNew || escalated)
+            {
+                var line = $"{f.Title}: {f.Message}";
+                if (f.Level >= NotifyLevel.Error) EngineLog.Error(line);
+                else EngineLog.Warn(line);
+            }
             if (isNew || escalated || due)
             {
                 await notifier.PublishAsync(new AppEvent { Level = f.Level, Title = f.Title, Message = f.Message, JobId = f.JobId },
@@ -234,9 +247,12 @@ public sealed class MonitorService
         foreach (var key in state.Active.Keys.Where(k => report.Findings.All(f => f.Key != k)).ToList())
         {
             var old = state.Active[key];
+            var muted = report.Muted.Any(f => f.Key == key);
+            if (!muted && MayComeBack(key, old, report, now)) continue;
             state.Active.Remove(key);
             // Turned off by the user: it isn't resolved, so don't say so.
-            if (report.Muted.Any(f => f.Key == key)) continue;
+            if (muted) continue;
+            EngineLog.Info("Resolved: " + old.Title);
             if (old.Level >= NotifyLevel.Warning)
                 await notifier.PublishAsync(new AppEvent { Level = NotifyLevel.Success, Title = "Resolved: " + old.Title, Message = "This issue is no longer detected." });
         }
@@ -244,5 +260,16 @@ public sealed class MonitorService
         Json.WriteAtomic(_paths.AlertsFile, state);
         _history.Cleanup(_config.General);
         return report;
+    }
+
+    /// <summary>A disk's temperature goes up and down around the limit all day; it counts as resolved after staying below it this long.</summary>
+    public static readonly TimeSpan HeatQuietTime = TimeSpan.FromHours(24);
+
+    /// <summary>True when a problem wasn't found this time but that doesn't mean it is over.</summary>
+    private static bool MayComeBack(string key, AlertEntry old, MonitorReport report, DateTime now)
+    {
+        // The drives couldn't be read this time, so nothing is known about them.
+        if (report.Drives?.Error != null && (key.StartsWith("disk:", StringComparison.Ordinal) || key.StartsWith("space:", StringComparison.Ordinal))) return true;
+        return old.Kinds is ["hot"] && now - old.LastDetectedUtc < HeatQuietTime;
     }
 }

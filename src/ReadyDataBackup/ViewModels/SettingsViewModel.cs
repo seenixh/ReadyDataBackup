@@ -36,8 +36,7 @@ public sealed partial class SettingsViewModel : PageViewModel
         DisableLegacyCommand = new AsyncCommand(DisableLegacyAsync);
         RunMonitorCommand = new AsyncCommand(RunMonitorAsync, () => !_busy);
         OpenDataFolderCommand = new RelayCommand(() => AppServices.OpenPath(_s.Paths.Root));
-        OpenEngineLogCommand = new RelayCommand(() => AppServices.OpenInNotepad(Directory.Exists(_s.Paths.LogsDir)
-            ? Directory.GetFiles(_s.Paths.LogsDir, "engine-*.log").OrderDescending().FirstOrDefault() : null));
+        OpenDiagnosticsCommand = new RelayCommand(() => ShowDiagnostics?.Invoke());
         OpenUrlCommand = new RelayCommand(p => { if (p is string url) AppServices.OpenUrl(url); });
         ServiceActionCommand = new AsyncCommand(ServiceActionAsync, () => !_busy && _s.IsElevated && !_s.DemoMode);
         SaveCertificateCommand = new RelayCommand(SaveCertificate, () => !_s.DemoMode);
@@ -50,7 +49,6 @@ public sealed partial class SettingsViewModel : PageViewModel
         });
         InitCompanions();
         InitMove();
-        InitLogs();
         InitWarnings();
     }
 
@@ -70,6 +68,9 @@ public sealed partial class SettingsViewModel : PageViewModel
     public bool IsBusy { get => _busy; private set => Set(ref _busy, value); }
 
     public UpdateViewModel Updates { get; }
+
+    /// <summary>Goes to the Diagnostics page, which has the logs.</summary>
+    public Action? ShowDiagnostics { get; init; }
 
     private bool _showUpdates;
 
@@ -101,7 +102,7 @@ public sealed partial class SettingsViewModel : PageViewModel
     public ICommand DisableLegacyCommand { get; }
     public ICommand RunMonitorCommand { get; }
     public ICommand OpenDataFolderCommand { get; }
-    public ICommand OpenEngineLogCommand { get; }
+    public ICommand OpenDiagnosticsCommand { get; }
     public ICommand OpenUrlCommand { get; }
     public ICommand ServiceActionCommand { get; }
     public ICommand SaveCertificateCommand { get; }
@@ -411,12 +412,14 @@ public sealed partial class SettingsViewModel : PageViewModel
             var muted = c.Monitor.Muted; // turned on and off as you go, not with Save
             c.Monitor = Json.Clone(draft.Monitor);
             c.Monitor.Muted = muted;
-            // The theme and "Check for updates automatically" are saved as soon as they're changed.
+            // The theme, "Check for updates automatically" and debug logging are saved as soon as they're changed.
             var theme = c.General.Theme;
             var checkForUpdates = c.General.CheckForUpdates;
+            var debugLogging = c.General.DebugLogging;
             c.General = Json.Clone(draft.General);
             c.General.Theme = theme;
             c.General.CheckForUpdates = checkForUpdates;
+            c.General.DebugLogging = debugLogging;
             c.Remote.Enabled = draft.Remote.Enabled;
             c.Remote.Port = draft.Remote.Port;
             c.Remote.UseHttps = draft.Remote.UseHttps;

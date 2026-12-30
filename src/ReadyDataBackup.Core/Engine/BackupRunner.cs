@@ -158,7 +158,10 @@ public sealed class BackupRunner
         catch (OperationCanceledException)
         {
             _run.Outcome = RunOutcome.Cancelled;
-            _run.Summary = "Cancelled by user. " + (_run.Copy.ExitCode >= 0 ? "Partially copied files will be completed on the next run." : "");
+            // (A stopped robocopy has no exit code of its own: -1.)
+            _run.Summary = "Cancelled by user." + (_run.CopyLogFile == null ? ""
+                : _run.Copy.ExitCode < 0 ? " The files copied so far are kept; the next run copies the rest."
+                : " The files were already copied.");
             EngineLog.Warn($"Run {_run.RunId} cancelled");
         }
         catch (BackupException ex)

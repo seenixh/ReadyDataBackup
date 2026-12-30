@@ -56,9 +56,12 @@ public static class Program
             if (!first)
             {
                 // Already running for this user: hand over what was right-clicked (or just show the window).
-                if (SendToRunningCopy(mode == "--add" ? "add" : startHidden ? "tray" : "show", addPaths)) return 0;
+                if (SendToRunningCopy(mode == "--add" ? "add" : startHidden ? "tray" : "show", addPaths, out var denied)) return 0;
                 if (startHidden) return 0;
-                MessageBox.Show("Ready Data Backup Companion is already running but didn't respond. Try again in a moment.",
+                MessageBox.Show(denied
+                        ? "Ready Data Backup Companion is already running as administrator, so it can't be reached from here. " +
+                          "Close it with its icon next to the clock (right-click › Exit), then try again."
+                        : "Ready Data Backup Companion is already running but didn't respond. Try again in a moment.",
                     "Ready Data Backup Companion", MessageBoxButton.OK, MessageBoxImage.Information);
                 return 1;
             }
@@ -114,8 +117,10 @@ public static class Program
 
     // ---- Talking to the running copy (one per signed-in user) ----
 
-    private static bool SendToRunningCopy(string command, List<string> paths)
+    /// <param name="denied">The running copy was started as administrator, so Windows doesn't let this one talk to it.</param>
+    private static bool SendToRunningCopy(string command, List<string> paths, out bool denied)
     {
+        denied = false;
         // Several Explorer selections start several copies at once; the first may still be starting.
         Shell.AllowSetForegroundWindow(-1); // let the running copy bring its window to the front
         var until = DateTime.UtcNow.AddSeconds(10);
@@ -133,6 +138,12 @@ public static class Program
             }
             catch (TimeoutException) { }
             catch (IOException) { Thread.Sleep(200); }
+            catch (UnauthorizedAccessException)
+            {
+                Log.Write("The running copy was started as administrator, so it can't be reached from this one.");
+                denied = true;
+                return false;
+            }
         }
         return false;
     }

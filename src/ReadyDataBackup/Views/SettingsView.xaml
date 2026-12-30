@@ -111,7 +111,7 @@
 
         <Border Grid.ColumnSpan="2" Padding="36,28,36,12">
             <DockPanel>
-                <Button DockPanel.Dock="Right" Command="{Binding SaveCommand}" Style="{DynamicResource AccentButtonStyle}" VerticalAlignment="Center">
+                <Button DockPanel.Dock="Right" Command="{Binding SaveCommand}" Style="{DynamicResource AccentButtonStyle}" VerticalAlignment="Center" AutomationProperties.Name="Save settings">
                     <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource BtnIcon}" Text="&#xE74E;" /><TextBlock Text="Save settings" /></StackPanel>
                 </Button>
                 <StackPanel>
@@ -706,19 +706,15 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Logs -->
+                <!-- Logs: on the Diagnostics page -->
                 <Border Style="{StaticResource SectionCard}">
                     <StackPanel>
                         <TextBlock Text="Logs" Style="{StaticResource CardTitle}" />
-                        <TextBlock Style="{StaticResource Caption}"
-                                   Text="Every part of Ready Data Backup writes what it does and any problems to a log. Save logs puts them in one file, where you choose. Names, user names, e-mail and IP addresses and home folders are masked in the logs, and the file holds no passwords or backed-up files." />
-                        <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
-                            <Button Command="{Binding SaveLogsCommand}" Margin="0,0,8,0" AutomationProperties.Name="Save logs…">
-                                <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource BtnIcon}" Text="&#xE74E;" /><TextBlock Text="Save logs…" /></StackPanel>
-                            </Button>
-                            <Button Command="{Binding OpenEngineLogCommand}" Content="Open the log" />
-                        </StackPanel>
-                        <CheckBox IsChecked="{Binding Draft.General.DebugLogging}" Margin="0,14,0,0" Content="Debug logging (more detail in the log; turn on while tracking down a problem)" />
+                        <DockPanel Margin="0,8,0,0">
+                            <Button DockPanel.Dock="Right" Command="{Binding OpenDiagnosticsCommand}" Content="Open Diagnostics" Margin="16,0,0,0" VerticalAlignment="Center" />
+                            <TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center"
+                                       Text="The Diagnostics page shows the program's log, saves the logs to a file and has the switch for debug logging." />
+                        </DockPanel>
                     </StackPanel>
                 </Border>
 

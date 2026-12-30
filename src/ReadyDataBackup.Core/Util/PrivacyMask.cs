@@ -12,6 +12,7 @@ namespace ReadyDataBackup.Core.Util;
 /// Keeps personal details out of logs and saved log files. Applied to every line as it is written, and again when
 /// logs are saved for a report (lines written by older versions):
 ///   e-mail addresses → &lt;email-1a2b&gt;, IP addresses → &lt;ip-1a2b&gt; (not 127.x), home folders C:\Users\name → C:\Users\&lt;user&gt;,
+///   Windows account IDs (S-1-5-21-…) → &lt;sid-1a2b&gt;, disk serial numbers → &lt;disk-1a2b&gt;,
 ///   this PC's name → &lt;this-pc&gt;, the signed-in user → &lt;user&gt;, other PCs and accounts the program knows → &lt;pc-1a2b&gt; / &lt;account-1a2b&gt;.
 /// The tags come from a key only this PC has, so the same name always gets the same tag (a log still shows that two
 /// lines are about the same PC) without the name being recoverable from the tag.
@@ -72,6 +73,13 @@ public static partial class PrivacyMask
         AddName(name, Tag("account", name));
     }
 
+    /// <summary>A disk's serial number.</summary>
+    public static void AddSerial(string? serial)
+    {
+        serial = serial?.Trim();
+        if (serial is { Length: >= 6 }) AddName(serial, Tag("disk", serial));
+    }
+
     /// <summary>A name masked as <paramref name="token"/> wherever it appears as a whole word.</summary>
     public static void AddName(string? name, string token)
     {
@@ -95,6 +103,7 @@ public static partial class PrivacyMask
     {
         if (string.IsNullOrEmpty(text)) return text ?? "";
         text = EmailRegex().Replace(text, m => Tag("email", m.Value));
+        text = AccountIdRegex().Replace(text, m => Tag("sid", m.Value));
         text = HomeFolderRegex().Replace(text, m => m.Groups["pre"].Value + "<user>");
         text = IPv4Regex().Replace(text, m => KeepAddress(m.Value) ? m.Value : Tag("ip", m.Value));
         text = IPv6Regex().Replace(text, m => KeepAddress(m.Value) ? m.Value : Tag("ip", m.Value.Split('%')[0]));
@@ -150,6 +159,10 @@ public static partial class PrivacyMask
 
     [GeneratedRegex(@"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")]
     private static partial Regex EmailRegex();
+
+    // The ID of one account, on this PC, in a domain or in Entra ID; not the built-in ones (S-1-5-18, S-1-5-32-544).
+    [GeneratedRegex(@"\bS-1-(?:5-21|12-1)(?:-\d+){3,5}\b", RegexOptions.IgnoreCase)]
+    private static partial Regex AccountIdRegex();
 
     // C:\Users\name, C:\\Users\\name (JSON), C:/Users/name; Public and Default are not someone's folder.
     [GeneratedRegex(@"(?<pre>\b[A-Za-z]:(?:\\{1,2}|/)(?:Users|Documents and Settings)(?:\\{1,2}|/))(?!(?:Public|Default|Default User|All Users)(?:[\\/""',;]|$))[^\\/:*?""<>|',;\r\n]+",

@@ -19,6 +19,13 @@ public static partial class Program
         Check(PrivacyMask.Mask(@"Copying C:\Users\Ann Smith\Documents\x.txt") == @"Copying C:\Users\<user>\Documents\x.txt", @"home folder: C:\Users\<user>\…");
         Check(PrivacyMask.Mask(@"""SourcePath"": ""C:\\Users\\ann\\Pictures""") == @"""SourcePath"": ""C:\\Users\\<user>\\Pictures""", "home folder in JSON");
         Check(PrivacyMask.Mask("d:/Users/ann/x") == "d:/Users/<user>/x", "home folder with forward slashes");
+        var sid = PrivacyMask.Mask("\"RunAs\": \"S-1-5-21-1004336348-1177238915-682003330-1001\" and S-1-5-18, S-1-5-32-544");
+        Check(!sid.Contains("1004336348") && sid.Contains("<sid-") && sid.EndsWith("and S-1-5-18, S-1-5-32-544"), "account IDs are masked, built-in ones stay: " + sid);
+        PrivacyMask.AddSerial("9ZZ1TEST");
+        PrivacyMask.AddSerial("0000_0006_TEST_00AF.");
+        PrivacyMask.AddSerial("12");
+        var serials = PrivacyMask.Mask("\"serial\": \"9ZZ1TEST\", \"serial\": \"0000_0006_TEST_00AF.\", \"disk:9ZZ1TEST\", 12 of 12");
+        Check(!serials.Contains("9ZZ1TEST") && !serials.Contains("0006_TEST") && serials.EndsWith("12 of 12"), "disk serial numbers: " + serials);
         Check(PrivacyMask.Mask(@"C:\Users\Public\Documents") == @"C:\Users\Public\Documents", "the Public folder is nobody's");
 
         var ip = PrivacyMask.Mask("Sign-in from 192.168.1.20:8740 and 10.0.0.5");
@@ -51,6 +58,35 @@ public static partial class Program
         Check(!last.Contains("someone@") && !last.Contains("192.168.7.7") && !last.Contains(@"Users\ann"), "lines are masked as they are written: " + last);
         var started = EngineLog.ReadTail(EngineLog.CurrentFile!, 500).LastOrDefault(e => e.Message.StartsWith("Started:"));
         Check(started != null && started.Message.Contains("Windows") && started.Message.Contains(".NET"), "each start is logged with the version and Windows: " + started?.Message);
+        return Task.CompletedTask;
+    }
+
+    private static Task LogViewing()
+    {
+        var dir = Path.Combine(_work, "log-viewer");
+        Check(LogViewer.Files(dir).Count == 0, "no logs folder yet: no files");
+        Directory.CreateDirectory(dir);
+        var newest = Path.Combine(dir, "engine-2026-12.log");
+        File.WriteAllText(Path.Combine(dir, "engine-2026-11.log"), "2026-11-02 08:00:00.001 [  1234 ui] INFO  November\r\n");
+        File.WriteAllText(Path.Combine(dir, "other.log"), "not the program's log");
+        static string Line(int second, string level, string message) => $"2026-12-01 08:00:{second:00}.000 [  4312 service] {level,-5} {message}\r\n";
+        File.WriteAllText(newest, Line(1, "INFO", "one") + Line(2, "WARN", "mail to someone@example.com") + Line(3, "INFO", "three"));
+
+        var files = LogViewer.Files(dir);
+        Check(files.Count == 2 && files[0].Path == newest && files[0].Name.Contains("2026") && !files[0].Name.Contains("engine"),
+            "the program's logs by month, newest first: " + string.Join(", ", files));
+
+        var first = LogViewer.Read(newest, 100, null, null);
+        Check(first.Count == 3 && !first[1].Message.Contains("someone@"), "an old line that wasn't masked is masked when shown: " + first[1].Message);
+        Check(LogViewer.NewSince(first[^1], LogViewer.Read(newest, 100, null, null)) is { Count: 0 }, "nothing new: nothing to add");
+
+        File.AppendAllText(newest, Line(4, "ERROR", "four") + "   at Some.Method()\r\n" + Line(5, "INFO", "five"));
+        var added = LogViewer.NewSince(first[^1], LogViewer.Read(newest, 100, null, null));
+        Check(added is { Count: 2 } && added[0].Message == "four\n   at Some.Method()" && added[1].Message == "five", "following adds only what came after");
+        Check(LogViewer.NewSince(first[^1], LogViewer.Read(newest, 2, null, null)) == null, "so much came that the last one shown is gone: start over");
+        Check(LogViewer.NewSince(null, first) == null, "nothing shown yet: show it all");
+        var warnings = LogViewer.Read(newest, 100, "WARN", null);
+        Check(LogViewer.NewSince(warnings[0], warnings) is { Count: 1 }, "following works with a level chosen");
         return Task.CompletedTask;
     }
 

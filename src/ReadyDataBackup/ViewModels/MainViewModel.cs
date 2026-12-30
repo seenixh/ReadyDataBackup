@@ -22,11 +22,12 @@ public sealed class MainViewModel : ObservableObject
         History = new HistoryViewModel(services);
         Restore = new RestoreViewModel(services);
         Drives = new DrivesViewModel(services);
+        Diagnostics = new DiagnosticsViewModel(services);
         Updates = new UpdateViewModel(services);
-        Settings = new SettingsViewModel(services, Updates);
+        Settings = new SettingsViewModel(services, Updates) { ShowDiagnostics = () => SelectedPage = Diagnostics };
         Updates.UnsavedJobs = () => Jobs.UnsavedNames;
         ShowUpdateCommand = new RelayCommand(ShowUpdates);
-        Pages = [Dashboard, Jobs, History, Restore, Drives, Settings];
+        Pages = [Dashboard, Jobs, History, Restore, Drives, Diagnostics, Settings];
         _selected = Dashboard;
 
         _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
@@ -50,6 +51,7 @@ public sealed class MainViewModel : ObservableObject
     public HistoryViewModel History { get; }
     public RestoreViewModel Restore { get; }
     public DrivesViewModel Drives { get; }
+    public DiagnosticsViewModel Diagnostics { get; }
     public SettingsViewModel Settings { get; }
     public UpdateViewModel Updates { get; }
     public System.Windows.Input.ICommand ShowUpdateCommand { get; }

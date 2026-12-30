@@ -167,6 +167,21 @@ public static class DemoData
         Ev(2.3, NotifyLevel.Error, "New files: backup paused for review", hold.Reason + ".", inbox.Id);
         Ev(0.45, NotifyLevel.Info, "Media backup started", "Scheduled run.", media.Id);
 
+        // ---- The log -----------------------------------------------------------------------
+        void Log(double hoursAgo, int pid, string role, string level, string message) =>
+            File.AppendAllText(Path.Combine(paths.LogsDir, $"engine-{DateTime.Now:yyyy-MM}.log"),
+                $"{DateTime.Now.AddHours(-hoursAgo):yyyy-MM-dd HH:mm:ss.fff} [{pid,6} {role}] {level,-5} {message}{Environment.NewLine}");
+        Log(30.4, 4312, "service", "INFO", "Started: Ready Data Backup on Windows 11 Pro 25H2 (build 26200.7019), 64-bit, .NET 10.0.0, running as administrator");
+        Log(30.4, 4312, "service", "INFO", "Web dashboard listening on https://*:8740");
+        Log(30, 9120, "job", "INFO", "Main storage: 214 files copied (3.1 GB), 6 removed. Verified 60 files.");
+        Log(29.5, 9544, "job", "INFO", "Media: 18 files copied (22.4 GB).");
+        Log(20, 6028, "monitor", "WARN", "Disk 2 (ST16000NM001G-2KK103) has 8 reallocated sectors");
+        Log(8.2, 4312, "service", "ERROR", "Sending the e-mail failed: System.Net.Mail.SmtpException: The operation has timed out.\n   at System.Net.Mail.SmtpClient.Send(MailMessage message)");
+        Log(8.1, 4312, "service", "INFO", "E-mail sent on the second try.");
+        Log(6, 7716, "job", "INFO", "Main storage: 96 files copied (1.4 GB). Verified 60 files.");
+        Log(2.3, 8840, "job", "WARN", "New files: paused by the safety guard. 4,186 files (31.4% of the backup) would be overwritten.");
+        Log(0.45, 9984, "job", "INFO", "Media: backup started (scheduled run).");
+
         // ---- Drives ------------------------------------------------------------------------
         DriveHealthService.Override = new DriveHealthReport
         {

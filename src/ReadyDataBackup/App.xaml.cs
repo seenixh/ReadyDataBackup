@@ -14,7 +14,7 @@ public partial class App : Application
     private static void OnUnhandled(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         EngineLog.Error("Unhandled UI exception", e.Exception);
-        MessageBox.Show(e.Exception.Message + "\n\nThis was written to the log. To save the log to a file, use Settings › Logs › Save logs…",
+        MessageBox.Show(e.Exception.Message + "\n\nThis was written to the log. To save the log to a file, use Diagnostics › Save logs…",
             "Ready Data Backup", MessageBoxButton.OK, MessageBoxImage.Error);
         e.Handled = true;
     }

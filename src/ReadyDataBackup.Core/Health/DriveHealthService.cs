@@ -99,6 +99,7 @@ public static class DriveHealthService
                 var json = await RunPowerShellAsync(Script, TimeSpan.FromSeconds(90), ct);
                 report = JsonSerializer.Deserialize<DriveHealthReport>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
                          ?? new DriveHealthReport { Error = "No data returned." };
+                foreach (var d in report.Disks) PrivacyMask.AddSerial(d.Serial);
             }
             catch (Exception ex)
             {
